@@ -2,6 +2,7 @@ package inference
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,12 +16,15 @@ import (
 	"github.com/openai/openai-go/v3/responses"
 )
 
+// Client is the platform-facing client handle as well as the concrete
+// implementation used by the agent itself.
+var _ handles.ClientHandle = (*Client)(nil)
 
 type Client struct {
-	endpoint        *Endpoint
-	modelName       string
-	ExtraBody       map[string]any
-	UseReasoningSummary      bool
+	endpoint            *Endpoint
+	modelName           string
+	ExtraBody           map[string]any
+	UseReasoningSummary bool
 
 	// other
 	ReasoningEffort openai.ReasoningEffort
@@ -29,14 +33,15 @@ type Client struct {
 	// history
 	// History, partialAnswer, isCompressing and subscriptions are guarded by
 	// mutex so that snapshots and live token delivery are always consistent.
-	history         history.History
-	partialAnswer   []history.Token
-	subscriptions   map[*Subscription]struct{}
+	history       history.History
+	fullAnswer    history.History
+	partialAnswer []history.Token
+	subscriptions map[*Subscription]struct{}
 
 	// tools
-	tools           map[string]tool.Tool
-	toolParams      []responses.ToolUnionParam
-	MaxToolIterations int
+	tools              map[string]tool.Tool
+	toolParams         []responses.ToolUnionParam
+	MaxToolIterations  int
 	MaxToolResultChars int
 
 	// sync
@@ -45,14 +50,12 @@ type Client struct {
 	mutex           sync.Mutex
 	cancelActiveRun context.CancelFunc
 
-
-    // compression
-    CompressionThreshold int64
-	NumMessagesToKeep int
-    CompressionPrompt string
-    isCompressing bool
+	// compression
+	CompressionThreshold int64
+	NumMessagesToKeep    int
+	CompressionPrompt    string
+	isCompressing        bool
 }
-
 
 // NewClient creates a client for the given endpoint and model. Only the endpoint
 // and the model name are required; everything else gets a sensible default.
@@ -77,7 +80,7 @@ func NewClient(endpoint *Endpoint, modelName string) *Client {
 // function-call items are executed and their call+result appended.
 // Returns the concatenated assistant text found in this output, whether
 // any tool calls were found, and an error if one occurred.
-func (client *Client) handleToolCalls(ctx context.Context, output []responses.ResponseOutputItemUnion, handle handles.AgentHandle, fullAnswer *history.History) bool {
+func (client *Client) handleToolCalls(ctx context.Context, output []responses.ResponseOutputItemUnion, handle handles.AgentHandle) bool {
 	foundCall := false
 	var calls []responses.ResponseFunctionToolCall
 
@@ -92,33 +95,27 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 
 		//put reasoning in the chat history for the bot to have more context
 		case responses.ResponseReasoningItem:
-			if client.UseReasoningSummary {
-				for _, part := range v.Summary {
-					fullAnswer.Push(history.Entry{Type: history.EntryTypeReasoning, Text: part.Text})
-				}
-			} else {
-				for _, part := range v.Content {
-					fullAnswer.Push(history.Entry{Type: history.EntryTypeReasoning, Text: part.Text})
-				}
-			}
-
 			r := &history.Reasoning{
 				ID:               v.ID,
 				EncryptedContent: v.EncryptedContent,
 			}
-			for _, si := range v.Summary {
-				r.Summary = append(r.Summary, si.Text)
+			if client.UseReasoningSummary {
+				for _, si := range v.Summary {
+					r.Summary = append(r.Summary, si.Text)
+				}
+			} else {
+				for _, ci := range v.Content {
+					r.Content = append(r.Content, ci.Text)
+				}
 			}
-			for _, ci := range v.Content {
-				r.Content = append(r.Content, ci.Text)
-			}
+			client.fullAnswer.Push(history.Entry{Type: history.EntryTypeReasoning, Reasoning: r})
 			client.history.Push(history.Entry{Type: history.EntryTypeReasoning, Reasoning: r})
 
 		case responses.ResponseOutputMessage:
 			for _, part := range v.Content {
 				if t, ok := part.AsAny().(responses.ResponseOutputText); ok {
 					client.history.Push(history.Entry{Type: history.EntryTypeAssistant, Text: t.Text})
-					fullAnswer.Push(history.Entry{Type: history.EntryTypeAssistant, Text: t.Text})
+					client.fullAnswer.Push(history.Entry{Type: history.EntryTypeAssistant, Text: t.Text})
 				}
 			}
 
@@ -131,7 +128,7 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 				CallID:    v.CallID,
 			}}
 			client.history.Push(call)
-			fullAnswer.Push(call.Copy())
+			client.fullAnswer.Push(call.Copy())
 			client.publishLocked(call.Copy())
 			client.publishLocked(history.Token{Type: history.TokenTypeEndOfSequence})
 			calls = append(calls, v)
@@ -145,13 +142,13 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 
 		var result string
 		if !ok {
-			result = fmt.Sprintf(`{"error": "unknown tool %q"}`, v.Name)
+			result = toolErrorResult(fmt.Sprintf("unknown tool %q", v.Name))
 		} else {
 			out, err := t.Handler()(ctx, v.Arguments, handle)
 			if err != nil {
-				result = fmt.Sprintf(`{"error": %q}`, err.Error())
+				result = toolErrorResult(err.Error())
 			} else if len_out := len(out); len_out > client.MaxToolResultChars {
-				result = fmt.Sprintf(`{"error": tool result is too large, max is %d, but was %d}`, client.MaxToolResultChars, len_out)
+				result = toolErrorResult(fmt.Sprintf("tool result is too large, max is %d, but was %d", client.MaxToolResultChars, len_out))
 			} else {
 				result = out
 			}
@@ -168,13 +165,21 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 		client.publishLocked(history.Token{Type: history.TokenTypeEndOfSequence})
 		client.mutex.Unlock()
 
-		fullAnswer.Push(resultEntry.Copy())
+		client.fullAnswer.Push(resultEntry.Copy())
 	}
 
 	return foundCall
 }
 
-
+// toolErrorResult builds a valid JSON tool result from an error message.
+// fmt.Sprintf with %q would emit Go escapes (e.g. \xNN) that are not valid JSON.
+func toolErrorResult(msg string) string {
+	b, err := json.Marshal(map[string]string{"error": msg})
+	if err != nil {
+		return `{"error":"failed to encode tool error"}`
+	}
+	return string(b)
+}
 
 // get answer streamed; tokens are published to all subscribers, partialAnswer
 // is kept in sync for snapshots. Tool-call lifecycle events are published too.
@@ -195,12 +200,8 @@ func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle 
 		client.cancelActiveRun = nil
 		client.mutex.Unlock()
 	}()
-		
 
-	// tool names we've already announced as "started" in the current round,
-	// keyed by output index, so we don't emit StreamEventToolCallStarted twice
-	// for the same item if the SDK emits multiple related events for it
-	var fullAnswer history.History
+	client.fullAnswer = history.History{}
 	// context size before this answer; the answer's token count is how much the
 	// total grew during it (generated output plus any tool results added meanwhile)
 	startTokens := client.TotalTokens()
@@ -227,9 +228,8 @@ func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle 
 			},
 			Tools: client.toolParams,
 		},
-		client.requestOpts()...
+			client.requestOpts()...,
 		)
-
 
 		var finalOutput []responses.ResponseOutputItemUnion
 		for stream.Next() {
@@ -266,9 +266,9 @@ func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle 
 
 		client.publish(history.Token{Type: history.TokenTypeEndOfSequence})
 
+		// Persist the interrupted answer and clear the partial state in one
+		// critical section so snapshots do not show it twice or lose it.
 		if errors.Is(stream.Err(), context.Canceled) {
-			// Persist the interrupted answer and clear the partial state in one
-			// critical section so snapshots do not show it twice or lose it.
 			client.mutex.Lock()
 			var reason strings.Builder
 			var normal strings.Builder
@@ -295,19 +295,17 @@ func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle 
 			client.partialAnswer = nil
 			client.mutex.Unlock()
 
-			fullAnswer.TotalTokens = max(0, client.TotalTokens()-startTokens)
-			return &fullAnswer, nil, true
+			client.fullAnswer.TotalTokens = max(0, client.TotalTokens()-startTokens)
+			return &client.fullAnswer, nil, true
 		}
 
-		
 		if err := stream.Err(); err != nil {
 			return nil, err, false
 		}
 
-
-		if !client.handleToolCalls(runCtx, finalOutput, handle, &fullAnswer) {
-			fullAnswer.TotalTokens = max(0, client.TotalTokens()-startTokens)
-			return &fullAnswer, nil, false
+		if !client.handleToolCalls(runCtx, finalOutput, handle) {
+			client.fullAnswer.TotalTokens = max(0, client.TotalTokens()-startTokens)
+			return &client.fullAnswer, nil, false
 		}
 	}
 

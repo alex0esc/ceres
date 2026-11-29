@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alex0esc/ceres/pkg/appconfig"
 	"github.com/alex0esc/ceres/pkg/config"
@@ -62,8 +63,9 @@ func (t *DiscordMsgTool) Description() string {
 		"If 'channel' is provided, the message is sent to that channel. "+
 		"You can optionally attach files from the sandbox container. "+
 		"Either message or files (or both) must be provided. "+
-		"Attached files must each be at most %d bytes, and the combined message content is limited to 2000 characters.",
+		"Attached files must each be at most %d bytes, and the combined message content is limited to %d characters.",
 		t.maxFileSize,
+		discordMaxMessageLength,
 	)
 }
 
@@ -72,21 +74,24 @@ func (t *DiscordMsgTool) Parameters() map[string]any {
 		"type": "object",
 		"properties": map[string]any{
 			"channel": map[string]any{
-				"type":        "string",
-				"description": "Channel name (without '#') to post to. If omitted or empty, sends as DM to the configured user.",
+				"type":        []string{"string", "null"},
+				"description": "Channel name (without '#') to post to. If omitted, null or empty, sends as DM to the configured user.",
 			},
 			"message": map[string]any{
-				"type":        "string",
-				"description": "Message content to send. May be omitted if 'files' is provided instead.",
+				"type":        []string{"string", "null"},
+				"description": "Message content to send. May be omitted or null if 'files' is provided instead.",
 			},
 			"files": map[string]any{
-				"type": "array",
+				"type": []string{"array", "null"},
 				"items": map[string]any{
 					"type": "string",
 				},
-				"description": "Optional list of file paths inside the sandbox container to attach to the message.",
+				"description": "Optional list of file paths inside the sandbox container to attach to the message. May be null.",
 			},
 		},
+		// Strict mode requires every property to be listed as required.
+		// Optional values are expressed with a "null" type instead.
+		"required":             []string{"channel", "message", "files"},
 		"additionalProperties": false,
 	}
 }
@@ -133,15 +138,11 @@ func (t *DiscordMsgTool) sendDM(ctx context.Context, containerName, message stri
 		return "", fmt.Errorf("discord_msg: %w", err)
 	}
 
-	out, err := json.Marshal(map[string]any{
+	return marshalResult("discord_msg", map[string]any{
 		"status":     "sent",
 		"channel_id": channel.ID,
 		"user_id":    t.userID,
 	})
-	if err != nil {
-		return "", fmt.Errorf("discord_msg: failed to marshal result: %w", err)
-	}
-	return string(out), nil
 }
 
 func (t *DiscordMsgTool) sendToChannel(ctx context.Context, containerName, channel, message string, files []string) (string, error) {
@@ -157,15 +158,11 @@ func (t *DiscordMsgTool) sendToChannel(ctx context.Context, containerName, chann
 		return "", fmt.Errorf("discord_msg: %w", err)
 	}
 
-	out, err := json.Marshal(map[string]any{
+	return marshalResult("discord_msg", map[string]any{
 		"status":     "sent",
 		"channel_id": target.ID,
 		"channel":    channel,
 	})
-	if err != nil {
-		return "", fmt.Errorf("discord_msg: failed to marshal result: %w", err)
-	}
-	return string(out), nil
 }
 
 func (t *DiscordMsgTool) sendMessageWithFiles(ctx context.Context, containerName, channelID, message string, filePaths []string) error {
@@ -173,8 +170,10 @@ func (t *DiscordMsgTool) sendMessageWithFiles(ctx context.Context, containerName
 		return SendChunked(t.session, channelID, message)
 	}
 
-	if len(message) > 2000 {
-		return fmt.Errorf("message is %d characters, which exceeds Discord's 2000 character limit for messages with attachments", len(message))
+	length := utf8.RuneCountInString(message)
+	if length > discordMaxMessageLength {
+		return fmt.Errorf("message is %d characters, which exceeds Discord's %d character limit for messages with attachments",
+			length, discordMaxMessageLength)
 	}
 
 	files, err := t.readFilesFromContainer(ctx, containerName, filePaths)
@@ -195,14 +194,17 @@ func (t *DiscordMsgTool) sendMessageWithFiles(ctx context.Context, containerName
 func (t *DiscordMsgTool) readFilesFromContainer(ctx context.Context, containerName string, paths []string) ([]*discordgo.File, error) {
 	files := make([]*discordgo.File, 0, len(paths))
 	for _, path := range paths {
-		data, _, err := readFileFromContainer(ctx, containerName, t.timeout, t.maxFileSize, path)
+		var buf bytes.Buffer
+		readCtx, cancel := context.WithTimeout(ctx, t.timeout+2*killAfterBuffer)
+		_, err := streamFileFromContainer(readCtx, containerName, path, &buf, t.maxFileSize)
+		cancel()
 		if err != nil {
 			return nil, fmt.Errorf("failed to read %q: %w", path, err)
 		}
 
 		files = append(files, &discordgo.File{
 			Name:   filepath.Base(path),
-			Reader: bytes.NewReader(data),
+			Reader: bytes.NewReader(buf.Bytes()),
 		})
 	}
 	return files, nil

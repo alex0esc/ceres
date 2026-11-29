@@ -1,6 +1,6 @@
 # Ceres
 
-**Ceres** is a Go-based framework for autonomous AI agents. It connects LLM endpoints (OpenAI-compatible *Responses* API) with tools, scheduled tasks (*wakeups*), platforms such as Discord, and an interactive TUI.
+**Ceres** is a Go-based framework for autonomous AI agents. It connects LLM endpoints (OpenAI-compatible *Responses* API) with tools, scheduled tasks (*wakeups*), and platforms such as Discord and Web.
 
 ## Features
 
@@ -12,15 +12,15 @@
 - **Web tools** – web search (SearXNG) and content extraction (Firecrawl) returned as Markdown.
 - **History compression** – when a token limit is exceeded, the chat is summarized automatically.
 - **Persistent chat history** – each agent's conversation is stored in SQLite and restored on restart.
-- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`).
-- **Reasoning/thinking** – support for reasoning summaries, optionally shown in the TUI.
-- **TUI + CLI** – Bubble Tea TUI (agent list, chat, input) plus a CLI loop (`tui`, `reload`, `exit`).
+- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`); Web (embedded dashboard UI with live history/token streaming via WebSocket, per-tab agent switching, agent sidebar with search and icons, dark/light mode, working-state indicator and token counter, Markdown + LaTeX rendering with marked/DOMPurify/highlight.js/KaTeX).
+- **Reasoning/thinking** – support for reasoning summaries, shown or hidden via a toggle in the web UI.
+- **Headless server** – runs without a terminal; logs go to stderr and `logs/log.txt`, shutdown via SIGINT/SIGTERM.
 - **Dynamic TOML config** – missing config values are written automatically with defaults, preserving existing comments and formatting (two-space indentation, multi-line strings, dotted keys).
 
 ## Project structure
 
 ```
-main.go                 Entry point: logging, signal handling, CLI loop
+main.go                 Entry point: logging, signal handling
 internal/
   app/                  App lifecycle (start/shutdown), config & registry wiring
   agent/                Agent, task queue/worker, agent config (TOML)
@@ -30,7 +30,7 @@ internal/
   wakeup/               Wakeup manager, scheduler, SQLite DB + TOML loader
   tools/                Tool implementations (bash, file_*, web_*, memory_sql, ...)
   platforms/discord/    Discord platform (gateway/DM, slash commands, agent selection)
-  bubbletea/            TUI (list, viewport, textarea, rendering)
+  platforms/web/        Web platform (embedded UI, WebSocket streaming)
   commands/             Slash commands (help, clear, compress, interrupt, wakeup)
   constants/            Paths
 pkg/                    Registries & interfaces (tool, command, platform, config, handles)
@@ -51,7 +51,7 @@ database/               SQLite DBs (memory per agent, histories, wakeups)
 
 All configs live in `config/` as TOML:
 
-- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, default agent), timezone, TUI options, global tool settings (Discord upload size)
+- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, default agent), timezone, global tool settings (Discord upload size)
 - `endpoints.toml` – LLM endpoints (base URL, API key), infrastructure (sandbox Docker host), and web tool settings (SearXNG, Firecrawl)
 - `wakeups.toml` – external/scheduled wakeups
 
@@ -70,16 +70,15 @@ Runs via Docker Compose (agent + sandbox container):
 docker compose up --build
 ```
 
-- `ceres` – the agent; `tty`/`stdin` open for the CLI loop
 - `sandbox` – Python container the default agent's sandbox tools exec into (each agent's container is chosen by its `sandbox_container_name`; add more services here for more sandboxes)
 - the Docker socket is mounted so Ceres can exec into the sandbox(es)
 - Docker is optional – Ceres also runs without it; sandbox tools then just report the missing daemon
 
-While running: `tui` (start the TUI), `reload` (reload config/agents), `exit` (stop).
+Stop with Ctrl+C or `docker compose down` (SIGTERM); both trigger a graceful shutdown.
 
 ## Tech stack
 
-Go 1.27 · Bubble Tea v2 / Lip Gloss / Glamour (TUI) · discordgo · Docker SDK · openai-go v3 · robfig/cron · modernc.org/sqlite · pelletier/go-toml/v2
+Go 1.27 · discordgo · Docker SDK · openai-go v3 · robfig/cron · modernc.org/sqlite · pelletier/go-toml/v2
 
 ---
 
