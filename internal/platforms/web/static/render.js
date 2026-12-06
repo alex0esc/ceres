@@ -54,7 +54,7 @@ function enhanceCodeBlocks(root) {
     const head = el("div", "code-head");
     const code = pre.querySelector("code");
     const match = code && code.className.match(/language-([\w-]+)/);
-    const lang = el("span", "", match ? match[1] : "code");
+    const lang = el("span", "code-lang", match ? match[1] : "code");
     const copy = el("button", "code-copy");
     copy.type = "button";
     copy.textContent = "Copy";
@@ -111,8 +111,9 @@ function copyCodeBlock(button) {
   const text = button.dataset.code || "";
   copyToClipboard(text);
   const previous = button.textContent;
-  button.textContent = "Copied!";
-  window.setTimeout(() => { button.textContent = previous; }, 1500);
+  button.textContent = "Copied";
+  button.classList.add("copied");
+  window.setTimeout(() => { button.textContent = previous; button.classList.remove("copied"); }, 1600);
 }
 
 function copyToClipboard(text) {
@@ -147,6 +148,11 @@ function renderEmptyState() {
   // Rebuild on every call: the agent name may only become known
   // after /api/agents or the first snapshot arrives.
   const existing = document.getElementById("empty-state");
+  const viewNow = agentView(currentAgentName);
+  const signature = [currentAgentName, viewNow.icon, viewNow.description].join("|");
+  // Keep the hero as it is when nothing changed: rebuilding it on every status
+  // poll restarted the fade-in and the orbit.
+  if (existing && existing.dataset.signature === signature && chatInner.childElementCount === 1) return;
   if (existing) existing.remove();
   if (chatInner.childElementCount > 0) {
     chat.classList.remove("is-empty");
@@ -161,10 +167,18 @@ function renderEmptyState() {
 
   const box = el("div", "empty-state");
   box.id = "empty-state";
+  box.dataset.signature = signature;
 
   // Just the icon, no tile behind it, with two slowly circling rings.
+  // The rings are static; only the dots on them circle, and the pointer
+  // (see app.js) lightly brightens the arc nearest to it.
   const orbit = el("div", "empty-orbit");
-  orbit.append(el("span", "orbit-ring ring-a"), el("span", "orbit-ring ring-b"));
+  orbit.innerHTML =
+    '<span class="orbit-ring ring-a"></span><span class="orbit-ring ring-b"></span>' +
+    '<span class="orbit-nudge"><span class="orbit-track track-a"><span class="orbit-dot"></span>' +
+    '<svg class="orbit-sat" width="44" height="18" viewBox="0 0 44 18" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="14" height="10" rx="1"/><path d="M8 4v10M1 9h14"/><rect x="29" y="4" width="14" height="10" rx="1"/><path d="M36 4v10M29 9h14"/><path d="M15 9h4M25 9h4"/><rect x="19" y="5.5" width="6" height="7" rx="1.3"/></svg></span></span>' +
+    '<span class="orbit-nudge nudge-b"><span class="orbit-track track-b"><span class="orbit-dot dot-b"></span></span></span>' +
+    '<span class="empty-disc"></span>';
   const core = el("div", "empty-core accent-moon");
   core.innerHTML = resolveAgentIcon(view.icon, view.name);
   orbit.appendChild(core);
@@ -217,13 +231,16 @@ function makeToolBlock(name, callId) {
   summary.innerHTML = `<svg class="tool-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`;
 
   const label = el("span", "tool-label");
-  label.append("called tool ");
+  const labelText = document.createTextNode("calling tool ");
+  label.append(labelText);
   const nameEl = el("span", "tool-name");
   nameEl.textContent = toolName;
   label.appendChild(nameEl);
 
   const status = el("span", "tool-status");
-  status.textContent = "pending";
+  status.textContent = "running";
+  status.classList.add("running");
+  details.dataset.state = "running";
   summary.append(label, status);
 
   const body = el("div", "tool-body");
@@ -232,7 +249,7 @@ function makeToolBlock(name, callId) {
   chatInner.appendChild(row);
 
   const block = {
-    row, details, body, status,
+    row, details, body, status, labelText,
     toolName: nameEl,
     names: [toolName],
     callNames: new Map(),
@@ -346,7 +363,7 @@ function appendUserFiles(row, files) {
     });
 
     const icon = el("span", "file-icon");
-    icon.innerHTML = FILE_ICON_SVG;
+    icon.innerHTML = fileTypeIcon(fileKind(filename, file.mime_type), 34);
     const info = el("span", "file-info");
     info.append(
       el("span", "file-name", filename),
@@ -386,7 +403,10 @@ function frozenBubble(entry) {
     }
     if (block.pending <= 0) {
       block.status.textContent = "done";
+      block.status.classList.remove("running");
       block.status.classList.add("done");
+      block.details.dataset.state = "done";
+      block.labelText.textContent = "called tool ";
     }
     return block.row;
   }
@@ -442,7 +462,7 @@ function openViewer(title, bodyCss, bodyHtml, onClose) {
 <style>
   html,body{margin:0;height:100%;background:#0b0d0c;color:#d0c3c6;font-family:system-ui,sans-serif}
   .bar{display:flex;gap:10px}
-  .bar a,.bar button{padding:8px 14px;border-radius:10px;border:1px solid transparent;background:#927418;color:#000;font:600 13px system-ui,sans-serif;text-decoration:none;cursor:pointer}
+  .bar a,.bar button{padding:8px 14px;border-radius:2.5px;border:1px solid transparent;background:#927418;color:#000;font:600 13px system-ui,sans-serif;text-decoration:none;cursor:pointer}
   .bar button{background:#111312;color:#d0c3c6;border-color:rgba(208,195,198,.22)}
 ${bodyCss}
 </style></head><body>
