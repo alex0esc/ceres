@@ -36,6 +36,7 @@ function readImage(file) {
       resolve({
         base64: dataUrl.slice(comma + 1),
         mime_type: match ? match[1] : file.type,
+        filename: file.name || "",
       });
     };
     reader.onerror = () => reject(new Error("could not read image"));
@@ -59,8 +60,9 @@ function makeRemoveButton(onClick, title) {
 // Staged attachments are tiles: images show their thumbnail, other files a thin
 // type icon. The row scrolls sideways when there are many.
 function makeTile(kind, name, size, thumbSrc, onRemove, removeTitle, onOpen) {
-  const tile = el("div", "file-tile glow");
-  tile.title = onOpen ? name + " · Click to preview" : name;
+  const isImage = !!thumbSrc;
+  const tile = el("div", "file-tile" + (isImage ? " file-tile-image" : " glow"));
+  tile.title = onOpen ? (isImage ? "Click to preview" : name + " · Click to preview") : name;
   if (onOpen) {
     tile.classList.add("is-openable");
     tile.tabIndex = 0;
@@ -72,15 +74,16 @@ function makeTile(kind, name, size, thumbSrc, onRemove, removeTitle, onOpen) {
     });
   }
   const preview = el("div", "file-tile-preview");
-  if (thumbSrc) {
+  if (isImage) {
     const thumb = el("img", "file-tile-thumb");
     thumb.alt = "";
     thumb.src = thumbSrc;
     preview.appendChild(thumb);
+    tile.append(preview, makeRemoveButton(onRemove, removeTitle));
   } else {
-    preview.innerHTML = fileTypeIcon(kind, 54);
+    preview.innerHTML = fileTypeIcon(kind, 72);
+    tile.append(preview, el("div", "file-tile-name", name), el("div", "file-tile-size", size), makeRemoveButton(onRemove, removeTitle));
   }
-  tile.append(preview, el("div", "file-tile-name", name), el("div", "file-tile-size", size), makeRemoveButton(onRemove, removeTitle));
   return tile;
 }
 
@@ -117,7 +120,7 @@ function renderStagedAttachments() {
   const previousCount = container.children.length;
   container.replaceChildren();
   stagedImages.forEach((img, index) => {
-    container.appendChild(makeTile("image", "image", "", `data:${img.mime_type || "image/png"};base64,${img.base64}`, () => {
+    container.appendChild(makeTile("image", img.filename || "image", "", `data:${img.mime_type || "image/png"};base64,${img.base64}`, () => {
       stagedImages.splice(index, 1);
       renderStagedAttachments();
     }, "Remove image", () => openImageViewer(img, stagedImages.slice(), index)));
@@ -138,10 +141,7 @@ function renderStagedAttachments() {
   updateTrayEdges(container);
 }
 
-const fileInput = document.getElementById("file-input");
-fileInput.addEventListener("change", async () => {
-  const files = Array.from(fileInput.files || []);
-  fileInput.value = ""; // allow picking the same file again
+async function stageFiles(files) {
   if (files.length === 0 || sending) return;
 
   for (const file of files) {
@@ -164,6 +164,51 @@ fileInput.addEventListener("change", async () => {
     }
   }
   renderStagedAttachments();
+}
+
+const fileInput = document.getElementById("file-input");
+fileInput.addEventListener("change", () => {
+  const files = Array.from(fileInput.files || []);
+  fileInput.value = ""; // allow picking the same file again
+  stageFiles(files);
+});
+
+/* ---------- drag & drop files/images onto the composer ---------- */
+
+const hasDraggedFiles = (event) => Array.from(event.dataTransfer?.types || []).includes("Files");
+let composerDragDepth = 0;
+
+composer.addEventListener("dragenter", (event) => {
+  if (!hasDraggedFiles(event) || sending) return;
+  event.preventDefault();
+  composerDragDepth++;
+  composer.classList.add("is-dropping");
+});
+composer.addEventListener("dragover", (event) => {
+  if (!hasDraggedFiles(event) || sending) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+});
+composer.addEventListener("dragleave", () => {
+  composerDragDepth = Math.max(0, composerDragDepth - 1);
+  if (composerDragDepth === 0) composer.classList.remove("is-dropping");
+});
+composer.addEventListener("drop", (event) => {
+  if (!hasDraggedFiles(event)) return;
+  event.preventDefault();
+  composerDragDepth = 0;
+  composer.classList.remove("is-dropping");
+  stageFiles(Array.from(event.dataTransfer?.files || []));
+});
+// Dropping a file outside the composer must not make the browser navigate to it.
+window.addEventListener("dragover", (event) => {
+  if (hasDraggedFiles(event)) event.preventDefault();
+});
+window.addEventListener("drop", (event) => {
+  if (!hasDraggedFiles(event)) return;
+  event.preventDefault();
+  composerDragDepth = 0;
+  composer.classList.remove("is-dropping");
 });
 
 /* ---------- chat: thumbnails and full-size viewer ---------- */
@@ -176,6 +221,7 @@ function base64ToBlob(base64, mimeType) {
 }
 
 function imageFilename(img) {
+  if (img.filename) return img.filename;
   const mimeType = img.mime_type || "image/png";
   const ext = (mimeType.split("/")[1] || "png").split(";")[0];
   return "image." + ext;
@@ -215,8 +261,8 @@ function openImageViewer(img, items, index) {
 
 function makeImage(img, items, index) {
   const node = el("img", "chat-image");
-  node.alt = "attachment";
-  node.title = "Click to view · Shift-click to download";
+  node.alt = img.filename || "attachment";
+  node.title = (img.filename ? img.filename + " · " : "") + "Click to view · Shift-click to download";
   node.src = `data:${img.mime_type || "image/png"};base64,${img.base64}`;
   node.draggable = false;
   node.addEventListener("click", (event) => {

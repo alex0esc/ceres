@@ -11,8 +11,9 @@
 - **Persistent memory** – each agent has its own SQLite database (`memory_sql` tool).
 - **Web tools** – web search (SearXNG) and content extraction (Firecrawl) returned as Markdown.
 - **History compression** – when a token limit is exceeded, the chat is summarized automatically.
+- **Usage inspection** – `/usage` shows current context tokens, compression-threshold usage, and an estimated breakdown by system prompt (including tool definitions), reasoning, tool call input/output, agent output, and user prompting. Images are approximated at 1000 tokens each. `/usage json` returns the same data as raw JSON and powers the hover tooltip on the web token counter.
 - **Persistent chat history** – each agent's conversation is stored in SQLite and restored on restart.
-- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`); Web (embedded dashboard UI with live history/token streaming via WebSocket, per-tab agent switching, agent sidebar with search and icons, dark/light mode, working-state indicator and token counter, Markdown + LaTeX rendering with marked/DOMPurify/highlight.js/KaTeX).
+- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`); Web (embedded responsive dashboard UI with optional password login, live history/token streaming via WebSocket, per-tab agent switching, agent sidebar with search and icons, dark theme, working-state indicator, token counter with hover usage breakdown, drag-and-drop image/file uploads with previews and preserved filenames, image viewer with preview/source/copy-link, public artifact download links, Markdown + LaTeX rendering with marked/DOMPurify/highlight.js/KaTeX, and slash-command autocomplete).
 - **Reasoning/thinking** – support for reasoning summaries, shown or hidden via a toggle in the web UI.
 - **Headless server** – runs without a terminal; logs go to stderr and `logs/log.txt`, shutdown via SIGINT/SIGTERM.
 - **Dynamic TOML config** – missing config values are written automatically with defaults, preserving existing comments and formatting (two-space indentation, multi-line strings, dotted keys).
@@ -31,7 +32,7 @@ internal/
   tools/                Tool implementations (bash, file_*, web_*, memory_sql, ...)
   platforms/discord/    Discord platform (gateway/DM, slash commands, agent selection)
   platforms/web/        Web platform (embedded UI, WebSocket streaming)
-  commands/             Slash commands (help, clear, compress, interrupt, wakeup)
+  commands/             Slash commands (help, usage, imagemode, clear, compress, undo, interrupt, wakeup)
   constants/            Paths
 pkg/                    Registries & interfaces (tool, command, platform, config, handles)
 config/                 TOML config (app, endpoints, wakeups)
@@ -51,7 +52,7 @@ database/               SQLite DBs (memory per agent, histories, wakeups)
 
 All configs live in `config/` as TOML:
 
-- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, default agent), timezone, global tool settings (Discord upload size)
+- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, web address/password/default agent, timeouts), timezone, global tool settings (Discord upload size)
 - `endpoints.toml` – LLM endpoints (base URL, API key), infrastructure (sandbox Docker host), and web tool settings (SearXNG, Firecrawl)
 - `wakeups.toml` – external/scheduled wakeups
 
@@ -60,7 +61,7 @@ each agent's file under `[tool_settings.<tool>]`.
 
 When Ceres writes a missing value it inserts only that key: strings containing newlines become multi-line strings, arrays go one element per line, and nested keys use dotted notation under the deepest existing table. See [`CONFIGURATION.md`](CONFIGURATION.md) for the full reference.
 
-Agents are defined in `agents/*.toml` (endpoint, model, enabled tools, system prompt, subagent flag, compression). Each agent sets `sandbox_container_name` to the sandbox container its sandbox tools connect to (`""` = no sandbox); with `quantity > 1` all instances share that one container.
+Agents are defined in `agents/*.toml` (endpoint, model, enabled tools, system prompt, subagent flag, token limits, compression). Each agent sets `sandbox_container_name` to the sandbox container its sandbox tools connect to (`""` = no sandbox); with `quantity > 1` all instances share that one container.
 
 ## Running
 

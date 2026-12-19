@@ -40,10 +40,10 @@ type Client struct {
 	subscriptions map[*Subscription]struct{}
 
 	// tools
-	tools              map[string]tool.Tool
-	toolParams         []responses.ToolUnionParam
-	MaxToolIterations  int
-	MaxToolResultChars int
+	tools               map[string]tool.Tool
+	toolParams          []responses.ToolUnionParam
+	MaxToolIterations   int
+	MaxToolResultTokens int64
 
 	// sync
 	// mutex guards History, partialAnswer, isCompressing, subscriptions and
@@ -67,7 +67,7 @@ func NewClient(endpoint *Endpoint, modelName string) *Client {
 		ReasoningEffort:      responses.ReasoningEffortNone,
 		SystemPrompt:         "Your are Ceres a helpful AI assistant.",
 		MaxToolIterations:    100,
-		MaxToolResultChars:   100000,
+		MaxToolResultTokens:  20000,
 		CompressionThreshold: 200000,
 		NumMessagesToKeep:    8,
 		CompressionPrompt: "This is a message injected by the system, your task is to compress the current chat. " +
@@ -148,8 +148,8 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 			out, err := t.Handler()(ctx, v.Arguments, handle)
 			if err != nil {
 				result = toolErrorResult(err.Error())
-			} else if len_out := len(out); len_out > client.MaxToolResultChars {
-				result = toolErrorResult(fmt.Sprintf("tool result is too large, max is %d, but was %d", client.MaxToolResultChars, len_out))
+			} else if resultTokens := history.EstimateTokens(out); resultTokens > client.MaxToolResultTokens {
+				result = toolErrorResult(fmt.Sprintf("tool result is too large, max is %d tokens, but was %d", client.MaxToolResultTokens, resultTokens))
 			} else {
 				result = out
 			}

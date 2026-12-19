@@ -29,7 +29,7 @@
     <aside id="left-sidebar" class="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-title-wrap">
-          <svg class="logo" data-state="online" viewBox="0 0 48 48" width="58" height="58" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" tabindex="0" aria-label="Connected">
+          <svg class="logo" data-state="online" viewBox="0 0 48 48" width="64" height="64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" tabindex="0" aria-label="Connected">
             <g class="logo-orbit" transform="rotate(-20 18.5 30)"><ellipse cx="18.5" cy="30" rx="18" ry="5.8" stroke-width=".9"/></g>
             <circle class="logo-moon" cx="18.5" cy="30" r="12.4" stroke-width="1.4" transform="rotate(-90 18.5 30)"/>
             <g class="logo-craters"><circle cx="14" cy="26" r="2.6" stroke-width="1.1"/><circle cx="21.8" cy="34.2" r="2.1" stroke-width="1.1"/></g>
@@ -68,11 +68,6 @@
           <path d="M4 6h16M4 12h16M4 18h10"/>
         </svg>
       </button>
-
-      <span id="sync-pill" class="sync-pill connecting" title="WebSocket connection status">
-        <span class="sync-dot"></span>
-        <span id="sync-label">connecting…</span>
-      </span>
 
       <!-- Top-right actions, two rows: [change icon, undo, clear history] and [reasoning switch] -->
       <div class="chat-actions">
@@ -147,8 +142,14 @@
                 <span id="header-token-count" class="mono strong">0</span>
               </div>
               <div class="token-tooltip">
-                <div class="tooltip-title">Conversation</div>
-                <div class="tooltip-row"><span>Words:</span><span id="tooltip-word-count" class="strong">0</span></div>
+                <div class="tooltip-title">Usage</div>
+                <div class="tooltip-row"><span title="Includes the system prompt and tool definitions sent to the model">System prompt:</span><span id="tooltip-system-prompt" class="strong">—</span></div>
+                <div class="tooltip-row"><span>Reasoning:</span><span id="tooltip-reasoning" class="strong">—</span></div>
+                <div class="tooltip-row"><span>Tool call input:</span><span id="tooltip-tool-input" class="strong">—</span></div>
+                <div class="tooltip-row"><span>Tool call output:</span><span id="tooltip-tool-output" class="strong">—</span></div>
+                <div class="tooltip-row"><span>Agent output:</span><span id="tooltip-agent-output" class="strong">—</span></div>
+                <div class="tooltip-row"><span>User prompting:</span><span id="tooltip-user-prompting" class="strong">—</span></div>
+                <div class="tooltip-row tooltip-divider"><span>Compress at:</span><span id="tooltip-compression-limit" class="strong">—</span></div>
               </div>
             </div>
           </div>

@@ -76,6 +76,7 @@ func (client *Client) AppendUserPrompt(prompt task.Prompt) {
 			Base64:   img.Base64Image,
 			MimeType: mimeType,
 			Detail:   string(responses.ResponseInputImageDetailAuto),
+			Filename: img.Filename,
 		})
 	}
 	for _, file := range prompt.Files {
@@ -143,6 +144,15 @@ func userEntryToItem(e history.Entry) responses.ResponseInputItemUnionParam {
 	content := responses.ResponseInputMessageContentListParam{}
 
 	for _, img := range e.Images {
+		if img.Filename != "" {
+			meta, err := json.Marshal(struct {
+				Filename string `json:"filename"`
+				MimeType string `json:"mime_type"`
+			}{Filename: img.Filename, MimeType: img.MimeType})
+			if err == nil {
+				content = append(content, responses.ResponseInputContentParamOfInputText(string(meta)))
+			}
+		}
 		dataURL := fmt.Sprintf("data:%s;base64,%s", img.MimeType, img.Base64)
 		detail := responses.ResponseInputImageDetailAuto
 		if img.Detail != "" {
@@ -177,8 +187,8 @@ func userEntryToItem(e history.Entry) responses.ResponseInputItemUnionParam {
 
 func reasoningEntryToItem(r *history.Reasoning) responses.ResponseInputItemUnionParam {
 	p := responses.ResponseReasoningItemParam{
-		ID:   r.ID,
-		Type: constant.ValueOf[constant.Reasoning](),
+		ID:      r.ID,
+		Type:    constant.ValueOf[constant.Reasoning](),
 		Summary: []responses.ResponseReasoningItemSummaryParam{},
 	}
 	if r.EncryptedContent != "" {

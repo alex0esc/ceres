@@ -6,12 +6,13 @@
      image      large image; mouse wheel zooms towards the pointer, drag moves,
                 double click fits, arrows switch between the images of one message
      pdf        the browser's own PDF viewer inside the popup
-     markdown   Preview | Source | Split
+     markdown   Preview | Source
      code/text  syntax highlighted source with line numbers
      other      type icon with name and size
 
-   The header always carries the file name, a meta line, Download and Close
-   (copy for text files). Esc, the backdrop and the X close it.
+   The header always carries the file name, a meta line, Copy link (for
+   server files), Download and Close (plus copy for text files). Esc, the
+   backdrop and the X close it.
    Depends on util.js (el, icons, formatFileSize, escapeHtml) and render.js
    (renderMarkdownInto, showError).
    ===================================================================== */
@@ -22,6 +23,8 @@ const VIEWER_ICONS = {
   download: '<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/>',
+  link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1.5-1.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   prev: '<path d="M14 6l-6 6 6 6"/>',
   next: '<path d="M10 6l6 6-6 6"/>',
   minus: '<path d="M5 12h14"/>',
@@ -281,27 +284,12 @@ async function renderViewerMarkdown(state, opts, body, head) {
     split.append(sourcePane, previewPane);
     body.replaceChildren(split);
 
-    // Split view: both panes scroll together (proportionally). Only the pane the user is
-    // working in drives the other one, so the programmatic scroll cannot bounce back.
-    let driver = null;
-    const link = (from, to) => {
-      for (const type of ["pointerenter", "wheel", "touchstart", "focusin"]) from.addEventListener(type, () => { driver = from; }, { passive: true });
-      from.addEventListener("scroll", () => {
-        if (split.dataset.mode !== "split" || driver !== from) return;
-        const range = from.scrollHeight - from.clientHeight;
-        const ratio = range > 0 ? from.scrollTop / range : 0;
-        to.scrollTop = ratio * (to.scrollHeight - to.clientHeight);
-      }, { passive: true });
-    };
-    link(sourcePane, previewPane);
-    link(previewPane, sourcePane);
-
     const seg = el("div", "viewer-seg");
     const set = (mode) => {
       split.dataset.mode = mode;
       for (const b of seg.children) b.classList.toggle("on", b.dataset.mode === mode);
     };
-    for (const [mode, label] of [["preview", "Preview"], ["source", "Source"], ["split", "Split"]]) {
+    for (const [mode, label] of [["preview", "Preview"], ["source", "Source"]]) {
       const b = el("button", "viewer-seg-btn", label);
       b.type = "button";
       b.dataset.mode = mode;
@@ -309,7 +297,7 @@ async function renderViewerMarkdown(state, opts, body, head) {
       seg.appendChild(b);
     }
     head.center.appendChild(seg);
-    set("split");
+    set("preview");
     head.meta.textContent = viewerMeta(opts, "Markdown");
     head.addCopy();
   } catch (err) {
@@ -348,7 +336,7 @@ function openViewerModal(opts) {
 
   const header = el("header", "viewer-head");
   const icon = el("span", "viewer-file-icon");
-  icon.innerHTML = fileTypeIcon(kind === "markdown" || kind === "text" ? "doc" : kind, 24);
+  icon.innerHTML = fileTypeIcon(kind === "markdown" || kind === "text" ? "doc" : kind, 45);
   const titles = el("div", "viewer-titles");
   const title = el("div", "viewer-title", opts.name);
   const meta = el("div", "viewer-meta", viewerMeta(opts, ""));
@@ -364,6 +352,20 @@ function openViewerModal(opts) {
       }));
     },
   };
+  const shareUrl = typeof opts.url === "string" && opts.url.startsWith("/download/")
+    ? new URL(opts.url, window.location.origin).href
+    : "";
+  if (shareUrl) {
+    const copyBtn = viewerButton("link", "Copy download link", "", async () => {
+      try { await navigator.clipboard.writeText(shareUrl); } catch (err) { copyToClipboard(shareUrl); }
+      copyBtn.innerHTML = viewerIcon("check", 22);
+      window.clearTimeout(copyBtn._reset);
+      copyBtn._reset = window.setTimeout(() => {
+        copyBtn.innerHTML = viewerIcon("link");
+      }, 2000);
+    });
+    actions.append(copyBtn);
+  }
   actions.append(
     viewerButton("download", "Download", "", () => downloadViewerFile(opts, state)),
     viewerButton("close", "Close", "viewer-close", closeViewer),

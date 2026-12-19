@@ -52,6 +52,7 @@ func ParseTaskType(s string) (TaskType, bool) {
 type ImageInput struct {
 	Base64Image string
 	MimeType    string
+	Filename    string
 }
 
 // FileInput describes an artifact that was stored for this prompt. Token is

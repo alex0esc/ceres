@@ -139,3 +139,11 @@ func (client *Client) IsCompressing() bool {
 	client.mutex.Unlock()
 	return compressing
 }
+
+// CompressionLimit returns the token count at which the chat is compressed.
+func (client *Client) CompressionLimit() int64 {
+	client.mutex.Lock()
+	limit := client.CompressionThreshold
+	client.mutex.Unlock()
+	return limit
+}

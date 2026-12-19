@@ -14,7 +14,6 @@ function agentView(name) {
   return {
     name: base.name,
     description: base.description || "",
-    state: base.state || "",
     icon: override.icon !== undefined ? override.icon : (base.icon || ""),
     accent: override.accent !== undefined ? override.accent : (base.accent || ""),
   };
@@ -29,7 +28,6 @@ function accentOf(view) {
 function resolveAgentIcon(iconSpec, name) {
   const raw = String(iconSpec || "").trim();
   const monogram = escapeHtml(getMonogram(name));
-  const monoHtml = `<span class="monogram">${monogram}</span>`;
 
   if (!raw || raw.toLowerCase() === "auto") return AGENT_ICONS.satellite;
   if (AGENT_ICONS[raw]) return AGENT_ICONS[raw];
@@ -84,9 +82,6 @@ function renderAgentList() {
     text.append(name, desc);
 
     item.append(icon, text);
-    if (String(info.state || "").toLowerCase() === "busy") {
-      item.appendChild(el("span", "state-dot"));
-    }
 
     item.addEventListener("click", () => selectAgent(info.name));
     item.addEventListener("keydown", (event) => {
@@ -136,7 +131,6 @@ function selectAgent(name) {
   renderStagedAttachments();
   chatInner.replaceChildren();
   setTokenCount(0);
-  updateWordCount();
   setWorkingState("idle");
 
   intentionalClose = true;

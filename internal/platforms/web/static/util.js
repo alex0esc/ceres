@@ -21,14 +21,21 @@ const iconPresetGrid = document.getElementById("icon-preset-grid");
 const customIconInput = document.getElementById("custom-icon-input");
 
 const headerTokenCount = document.getElementById("header-token-count");
-const tooltipWordCount = document.getElementById("tooltip-word-count");
+const tokenWrap = document.querySelector(".token-wrap");
+const tooltipValues = {
+  system_prompt: document.getElementById("tooltip-system-prompt"),
+  reasoning: document.getElementById("tooltip-reasoning"),
+  tool_call_input: document.getElementById("tooltip-tool-input"),
+  tool_call_output: document.getElementById("tooltip-tool-output"),
+  agent_output: document.getElementById("tooltip-agent-output"),
+  user_prompting: document.getElementById("tooltip-user-prompting"),
+};
+const tooltipCompressionLimit = document.getElementById("tooltip-compression-limit");
 const statePill = document.getElementById("working-indicator-pill");
 const stateVisual = document.getElementById("working-indicator-visual");
 const stateLabel = document.getElementById("working-indicator-state");
 const sidebar = document.getElementById("left-sidebar");
 const mobileBackdrop = document.getElementById("mobile-backdrop");
-const syncPill = document.getElementById("sync-pill");
-const syncLabel = document.getElementById("sync-label");
 const cmdPopup = document.getElementById("cmd-popup");
 
 /* Application state */
@@ -40,7 +47,6 @@ let showReasoning = window.localStorage.getItem("ceres-reasoning") !== "false";
 let ws = null;
 let intentionalClose = false;
 let sending = false;
-const MAX_RECONNECT_ATTEMPTS = 3;
 let reconnectAttempts = 0;
 let workingState = "idle";
 let commandAC = null;
@@ -94,19 +100,10 @@ function hasImages(entry) { return Array.isArray(entry?.images) && entry.images.
 function hasFiles(entry) { return Array.isArray(entry?.files) && entry.files.length > 0; }
 function hasAttachments(entry) { return hasImages(entry) || hasFiles(entry); }
 
-const ACCENTS = ["moon"];
-
 // Agent icon presets (24x24, stroke style). "satellite" is the default icon.
 // Explicit size attributes keep icons small during the brief moment before
 // style.css applies; CSS still overrides them for the various icon contexts.
 const svgIcon = (body) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-
-// Document icon for artifact download links and upload previews: a page with
-// a folded corner, text lines and a small image motif. Colours use
-// currentColor so the icon picks up the gold accent in every context. The
-// viewBox is cropped to the artwork so there is no transparent margin inside
-// the icon box (which otherwise looks like empty space before the file).
-const FILE_ICON_SVG = `<svg width="24" height="24" viewBox="98 34 316 444" fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"><path d="M144 48H312L400 136V432a32 32 0 0 1-32 32H144a32 32 0 0 1-32-32V80a32 32 0 0 1 32-32Z"/><path d="M312 48V104a32 32 0 0 0 32 32H400Z" fill="currentColor"/><path d="M164 196H252"/><path d="M164 252H344"/><circle cx="340" cy="308" r="18" fill="currentColor" stroke="none"/><path d="M164 404L228 336L276 384L308 352L348 404"/></svg>`;
 
 // File type helpers: one thin outline family, the symbol inside the page
 // shrinks so it never touches the outline.
@@ -281,12 +278,6 @@ function stampMessageTime(row, timestamp) {
   if (meta) meta.appendChild(el("span", "msg-time", label));
 }
 
-function hashString(text) {
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  return hash;
-}
-
 function getMonogram(name) {
   const cleaned = String(name || "").replace(/[^a-zA-Z0-9ÄÖÜäöüß\s-]/g, " ").trim();
   if (!cleaned) return "AI";
@@ -341,12 +332,6 @@ function setLogoState(state) {
 
 function setConnectionState(state) {
   setLogoState(state);
-  syncPill.className = "sync-pill " + state;
-  syncLabel.hidden = state === "connected";
-  syncLabel.textContent =
-    state === "connected" ? "" :
-    state === "connecting" ? "connecting…" : "disconnected";
-  syncPill.setAttribute("aria-label", "WebSocket " + state);
 }
 
 const ORBIT_SVG = '<svg class="orbit-icon" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><g class="orbit-satellite-wrap"><circle cx="8" cy="2.75" r="1.5" fill="currentColor"/></g></svg>';
@@ -378,19 +363,24 @@ function setTokenCount(tokens) {
   headerTokenCount.textContent = formatCount(tokens);
 }
 
-// Word count is a client-side convenience metric. It is deliberately skipped
-// while a message is streaming so the DOM is never scanned for every token.
-function updateWordCount() {
-  if (streamBubble) return;
-  let words = 0;
-  for (const row of chatInner.children) {
-    if (row.id === "empty-state") continue;
-    if (!showReasoning && row.classList.contains("reasoning")) continue;
-    const text = row.textContent || "";
-    const matches = text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu);
-    if (matches) words += matches.length;
+function formatCompressionThreshold(value) {
+  const n = Number(value) || 0;
+  if (n <= 0) return "—";
+  const k = n / 1000;
+  return (Number.isInteger(k) ? String(k) : k.toFixed(1)) + "k";
+}
+
+function applyUsageTooltip(usage) {
+  const breakdown = usage && usage.breakdown;
+  if (!breakdown) return;
+  for (const [key, node] of Object.entries(tooltipValues)) {
+    if (!node) continue;
+    const value = Number(breakdown[key]?.percent) || 0;
+    node.textContent = value.toFixed(1) + "%";
   }
-  tooltipWordCount.textContent = words.toLocaleString("en-US");
+  if (tooltipCompressionLimit) {
+    tooltipCompressionLimit.textContent = formatCompressionThreshold(usage.compression_threshold);
+  }
 }
 
 function isOverlayOpen() {

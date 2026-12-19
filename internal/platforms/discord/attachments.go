@@ -66,6 +66,7 @@ func (d *Discord) downloadAttachments(agnt handles.AgentHandle, attachments []*d
 			out.Images = append(out.Images, task.ImageInput{
 				Base64Image: base64.StdEncoding.EncodeToString(data),
 				MimeType:    mimeType,
+				Filename:    filename,
 			})
 			continue
 		}
