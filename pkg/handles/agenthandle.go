@@ -50,7 +50,9 @@ type ClientHandle interface {
 
 	Interrupt()
 	TotalTokens() int64
+	UsageBreakdown() history.UsageBreakdown
 	IsCompressing() bool
+	CompressionLimit() int64
 	ReplaceHistory(history.History)
 }
 

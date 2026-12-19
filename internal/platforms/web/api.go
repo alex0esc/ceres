@@ -44,6 +44,7 @@ func uploadFilename(name string) string {
 type messageImage struct {
 	Base64   string `json:"base64"`
 	MimeType string `json:"mime_type"`
+	Filename string `json:"filename,omitempty"`
 }
 
 type messageRequest struct {
@@ -181,7 +182,15 @@ func (w *Web) handleMessage(rw http.ResponseWriter, req *http.Request) {
 			http.Error(rw, "unsupported image type", http.StatusBadRequest)
 			return
 		}
-		images = append(images, task.ImageInput{Base64Image: img.Base64, MimeType: mimeType})
+		filename := ""
+		if strings.TrimSpace(img.Filename) != "" {
+			filename = uploadFilename(img.Filename)
+		}
+		images = append(images, task.ImageInput{
+			Base64Image: img.Base64,
+			MimeType:    mimeType,
+			Filename:    filename,
+		})
 	}
 
 	if text == "" && len(images) == 0 {
@@ -267,6 +276,7 @@ func (w *Web) handleMessageMultipart(rw http.ResponseWriter, req *http.Request) 
 			images = append(images, task.ImageInput{
 				Base64Image: base64.StdEncoding.EncodeToString(data),
 				MimeType:    mimeType,
+				Filename:    filename,
 			})
 
 		case "file":

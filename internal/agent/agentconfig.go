@@ -44,10 +44,10 @@ func loadAgentFromFile(path string, endpoints map[string]inference.Endpoint, cro
 	reasoningEffort := config.ReadEntry(cfg, "reasoning_effort", string(responses.ReasoningEffortMedium))
 	reasoningSummary := config.ReadEntry(cfg, "reasoning_summary", false)
 	maxToolIterations := config.ReadEntry(cfg, "max_tool_iterations", 100)
-	maxToolResultChars := config.ReadEntry(cfg, "max_tool_result_chars", 100000)
+	maxToolResultTokens := config.ReadEntry(cfg, "max_tool_result_tokens", int64(20000))
 	numMessagesToKeep := config.ReadEntry(cfg, "num_messages_to_keep", 8)
 	compressionThreshold := config.ReadEntry(cfg, "compression_threshold", int64(200000))
-	compressionPrompt := config.ReadEntry(cfg, "compression_prompt", "This is a message injected by the system, your task is to compress the current chat.\n" +
+	compressionPrompt := config.ReadEntry(cfg, "compression_prompt", "This is a message injected by the system, your task is to compress the current chat.\n"+
 		"Dont ask any questions, do the summary in this turn and keep everything that is relevant.")
 	systemPrompt := config.ReadEntry(cfg, "system_prompt", "You are <name>, a helpful AI assistant.")
 	enabledTools := config.ReadEntry(cfg, "enabled_tools", tool.Names())
@@ -74,7 +74,7 @@ func loadAgentFromFile(path string, endpoints map[string]inference.Endpoint, cro
 		client.SystemPrompt = strings.ReplaceAll(systemPrompt, "<name>", name)
 		client.ReasoningEffort = responses.ReasoningEffort(reasoningEffort)
 		client.MaxToolIterations = maxToolIterations
-		client.MaxToolResultChars = maxToolResultChars
+		client.MaxToolResultTokens = maxToolResultTokens
 		client.NumMessagesToKeep = numMessagesToKeep
 		client.CompressionThreshold = compressionThreshold
 		client.CompressionPrompt = compressionPrompt

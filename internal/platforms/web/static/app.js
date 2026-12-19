@@ -11,9 +11,7 @@ function init() {
   commandAC = new CommandAutocomplete(promptEl, cmdPopup);
   updateReasoningToggle();
   setWorkingState("idle");
-  // Do not build the empty state here: the first snapshot arrives a few ms
-  // later and would immediately remove the orbit again, causing a flash.
-  updateWordCount();
+  if (tokenWrap) tokenWrap.addEventListener("mouseenter", refreshUsageTooltip);
 
   document.addEventListener("click", closeIconPicker);
   document.addEventListener("keydown", (event) => {

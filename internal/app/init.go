@@ -158,6 +158,7 @@ func registerInternalPlatforms() {
 
 func registerInternalCommands() {
 	command.Register(commands.NewHelpCommand())
+	command.Register(commands.NewUsageCommand())
 	command.Register(commands.NewImageModeCommand())
 	command.Register(commands.NewClearCommand())
 	command.Register(commands.NewCompressCommand())

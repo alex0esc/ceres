@@ -101,6 +101,7 @@ func (ViewImageTool) Handler() tool.ToolHandler {
 			imageInputs = append(imageInputs, task.ImageInput{
 				MimeType:    mimeType,
 				Base64Image: base64.StdEncoding.EncodeToString(imageData),
+				Filename:    filepath.Base(imagePath),
 			})
 			infos = append(infos, imageInfo{Path: imagePath, MimeType: mimeType, Size: size})
 		}

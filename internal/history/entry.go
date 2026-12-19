@@ -45,11 +45,12 @@ type ToolResult struct {
 	Output string `json:"output"`
 }
 
-// Image is a base64 image with its mime type and detail level.
+// Image is a base64 image with its mime type, filename and detail level.
 type Image struct {
 	Base64   string `json:"base64"`
 	MimeType string `json:"mime_type"`
 	Detail   string `json:"detail,omitempty"`
+	Filename string `json:"filename,omitempty"`
 }
 
 // File describes an artifact stored under database/<agent>/artifacts/<token>.

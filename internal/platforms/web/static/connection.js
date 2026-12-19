@@ -49,7 +49,6 @@ function connect() {
         // on with tool calls. Ask the server instead of flipping to idle here,
         // otherwise the working indicator flickers and its animation restarts.
         finalizeStream();
-        updateWordCount();
         pollStatus();
         break;
       case "reset":
@@ -57,7 +56,6 @@ function connect() {
         resetToolBlocks();
         chatInner.replaceChildren();
         setTokenCount(0);
-        updateWordCount();
         break;
       case "status":
         if (frame.compressing) setWorkingState("compressing");
@@ -89,13 +87,10 @@ function connect() {
       /* network errors fall through to reconnect logic */
     }
 
-    // Give up after a few failures instead of flipping between states forever.
-    if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-      syncPill.title = "Connection lost — retry limit reached";
-      return;
-    }
+    // Keep retrying forever. The linear backoff is capped so a long outage
+    // still reconnects promptly once the server is reachable again.
     reconnectAttempts++;
-    window.setTimeout(connect, 1000 * reconnectAttempts);
+    window.setTimeout(connect, Math.min(1000 * reconnectAttempts, 10000));
   };
 }
 
@@ -107,7 +102,6 @@ function reloadChat() {
   finalizeStream();
   resetToolBlocks();
   chatInner.replaceChildren();
-  updateWordCount();
   intentionalClose = true;
   if (ws) ws.close();
   else connect();
@@ -167,6 +161,37 @@ async function pollStatus() {
     }
   } catch (err) {
     /* polling is best-effort */
+  }
+}
+
+let usageRequestPending = false;
+
+// The tooltip is populated on demand by running the same /usage json command
+// the chat exposes. This keeps token estimation in one place instead of
+// duplicating the history analysis in the browser.
+async function refreshUsageTooltip() {
+  if (usageRequestPending) return;
+  const name = selectedAgent || currentAgentName;
+  if (!name) return;
+  usageRequestPending = true;
+  try {
+    const response = await fetch("/api/message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "/usage json", agent: name, images: [] }),
+    });
+    if (isAuthRedirect(response)) return;
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!data.command_result) return;
+    let usage;
+    try { usage = JSON.parse(data.command_result); } catch (err) { return; }
+    if ((selectedAgent || currentAgentName) !== name) return;
+    applyUsageTooltip(usage);
+  } catch (err) {
+    /* tooltip is best-effort */
+  } finally {
+    usageRequestPending = false;
   }
 }
 

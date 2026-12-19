@@ -39,10 +39,10 @@ Process-wide settings. Everything here applies to all agents.
 | `web.addr`                               | string          | `"127.0.0.1:8080"` | Address the web platform listens on. |
 | `web.default_agent`                      | string          | `""`    | Initial agent for web clients; empty means the alphabetically first agent. Browsers can switch agents via the sidebar and remember the choice locally. |
 | `web.message_timeout`                    | duration        | `"1h0m0s"` | Timeout for messages submitted from the browser. |
-| `web.password`                           | string          | `""`    | Password for the web interface. When empty, web authentication is disabled. When set, users must log in once per browser session. |
+| `web.password`                           | string          | `""`    | Password for the web interface. When empty, authentication is disabled. When set, users must log in once per browser session; artifact links under `/download/` remain accessible without login. |
 | `discord.default_agent`                  | string          | `"Ceres"` | Default agent that answers on Discord. Can be changed per DM with `/agent choose`. |
 | `discord.bot_token`                      | string          | `"<token>"` | Discord bot token. |
-| `discord.guild_id`                       | string          | `"<guild_id>"` | Discord guild for slash commands. |
+| `discord.guild_id`                       | string          | `"<guild_id>"` | Discord guild ID used for slash commands and the `discord_msg` tool. |
 | `discord.user_id`                        | string          | `"<id>"` | Discord user that receives DMs. |
 | `discord.message_timeout`                | duration        | `"1h0m0s"` | Idle timeout for Discord conversations. |
 | `tool_settings.discord.max_file_size_kb` | int             | `8192`  | Maximum file size the `discord_msg` tool may upload. |
@@ -145,7 +145,7 @@ file `Ceres.toml` defines the agent `Ceres`. To run more agents, add more files.
 | `system_prompt`         | string          | `"You are <name>, a helpful AI assistant."` | The agent's system prompt. `<name>` is replaced with the agent's name. |
 | `enabled_tools`         | array of string | all registered tools | Tools the agent may call. An unknown tool name is a startup error. |
 | `max_tool_iterations`   | int             | `100`    | Maximum tool-call rounds per request. Exceeding it aborts the request with an error. |
-| `max_tool_result_chars` | int             | `100000` | Maximum size of a single tool result. Larger results are replaced by an error message. |
+| `max_tool_result_tokens` | int            | `20000`  | Maximum estimated token count (approx. 4 characters per token) of a single tool result. Larger results are replaced by an error message. |
 | `compression_threshold` | int             | `200000` | Token count that triggers chat-history compression. |
 | `num_messages_to_keep`  | int             | `8`      | Number of recent messages kept after compression. |
 | `compression_prompt`    | string          | see below | Prompt used when compressing the history. |
@@ -154,7 +154,7 @@ file `Ceres.toml` defines the agent `Ceres`. To run more agents, add more files.
 The default `compression_prompt` is:
 
 > This is a message injected by the system, your task is to compress the
-> current chat. Dont ask any question, do the summary in this turn and keep
+> current chat. Dont ask any questions, do the summary in this turn and keep
 > everything that is relevant.
 
 Example:
@@ -174,7 +174,7 @@ system_prompt = "You are <name>, a helpful AI assistant."
 enabled_tools = ["bash", "file_read", "web_search"]
 
 max_tool_iterations = 100
-max_tool_result_chars = 100000
+max_tool_result_tokens = 20000
 compression_threshold = 200000
 num_messages_to_keep = 8
 ```

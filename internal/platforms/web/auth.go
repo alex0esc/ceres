@@ -128,7 +128,7 @@ func (w *Web) requireAuth(next http.Handler) http.Handler {
 		}
 
 		path := r.URL.Path
-		if path == "/login" || strings.HasPrefix(path, "/static/") {
+		if path == "/login" || strings.HasPrefix(path, "/static/") || strings.HasPrefix(path, "/download/") {
 			next.ServeHTTP(rw, r)
 			return
 		}
@@ -138,7 +138,7 @@ func (w *Web) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		if path == "/ws" || strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/download/") {
+		if path == "/ws" || strings.HasPrefix(path, "/api/") {
 			http.Error(rw, "unauthorized", http.StatusUnauthorized)
 			return
 		}
