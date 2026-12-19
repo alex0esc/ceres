@@ -75,6 +75,8 @@ type AgentHandle interface {
 	ImageMode() bool
 	SetImageMode(on bool)
 	State() AgentState
+	// PendingTasks returns the number of queued tasks waiting to run.
+	PendingTasks() int
 	SubmitTasks(tasks []task.Task) []<-chan task.TaskResult
 	ClientHandle() ClientHandle
 	CurrentTask() *task.Task

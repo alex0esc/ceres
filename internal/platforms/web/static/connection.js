@@ -154,6 +154,7 @@ async function pollStatus() {
     const data = await response.json();
     imageMode = data.image_mode !== false;
     setTokenCount(data.tokens || 0);
+    applyAgentStatuses(data.agents);
     if (!sending) {
       if (data.compressing) setWorkingState("compressing");
       else if (String(data.state || "").toLowerCase() === "busy") setWorkingState("busy");

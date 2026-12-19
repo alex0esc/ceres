@@ -144,8 +144,6 @@ file `Ceres.toml` defines the agent `Ceres`. To run more agents, add more files.
 | `reasoning_summary`     | bool            | `false`  | Use the model's reasoning *summary* instead of its full reasoning output. |
 | `system_prompt`         | string          | `"You are <name>, a helpful AI assistant."` | The agent's system prompt. `<name>` is replaced with the agent's name. |
 | `enabled_tools`         | array of string | all registered tools | Tools the agent may call. An unknown tool name is a startup error. |
-| `max_tool_iterations`   | int             | `100`    | Maximum tool-call rounds per request. Exceeding it aborts the request with an error. |
-| `max_tool_result_tokens` | int            | `20000`  | Maximum estimated token count (approx. 4 characters per token) of a single tool result. Larger results are replaced by an error message. |
 | `compression_threshold` | int             | `200000` | Token count that triggers chat-history compression. |
 | `num_messages_to_keep`  | int             | `8`      | Number of recent messages kept after compression. |
 | `compression_prompt`    | string          | see below | Prompt used when compressing the history. |
@@ -173,8 +171,6 @@ system_prompt = "You are <name>, a helpful AI assistant."
 
 enabled_tools = ["bash", "file_read", "web_search"]
 
-max_tool_iterations = 100
-max_tool_result_tokens = 20000
 compression_threshold = 200000
 num_messages_to_keep = 8
 ```
@@ -187,14 +183,17 @@ extra_body = '{"temperature": 0.2}'
 
 ### Per-agent tool settings
 
-Tools that support per-agent configuration read their values lazily from the
-`tool_settings.<tool>` entries in the agent file, either as `[tool_settings.<tool>]`
-headers or as dotted keys under `[tool_settings]`. Missing values fall back to
-the defaults below; a default is only written into the file once the tool is
-actually used. Agents without these settings stay unchanged at startup.
+General agent tool settings and tool-specific options live under
+`tool_settings` in the agent file, either as `[tool_settings.<tool>]` headers or
+as dotted keys under `[tool_settings]`. `max_iterations` and `max_result_tokens`
+are read at agent startup; missing keys get their defaults inserted then.
+Tool-specific settings are read lazily, so a default is only written once the
+tool is actually used. Missing values fall back to the defaults below.
 
 | Key                                          | Type     | Default | Description |
 |----------------------------------------------|----------|---------|-------------|
+| `tool_settings.max_iterations`               | int      | `100`   | Maximum tool-call rounds per request. Exceeding it aborts the request with an error. |
+| `tool_settings.max_result_tokens`            | int      | `20000` | Maximum estimated token count (approx. 4 characters per token) of a single tool result. Larger results are replaced by an error message. |
 | `tool_settings.bash.timeout`                 | duration | `"2m0s"` | Maximum runtime of a `bash` command. |
 | `tool_settings.execute_code.timeout`         | duration | `"3m0s"` | Maximum runtime of an `execute_code` snippet. |
 | `tool_settings.subagent.timeout`             | duration | `"1h0m0s"` | How long `subagent_call` waits for each task. |
@@ -208,6 +207,10 @@ actually used. Agents without these settings stay unchanged at startup.
 Example:
 
 ```toml
+[tool_settings]
+  max_iterations = 100
+  max_result_tokens = 20000
+
 [tool_settings.bash]
   timeout = "2m0s"
 

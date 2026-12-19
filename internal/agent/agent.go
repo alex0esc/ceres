@@ -141,6 +141,13 @@ func (agent *Agent) State() handles.AgentState {
 	return agent.state
 }
 
+// PendingTasks returns the number of queued tasks waiting behind the running one.
+func (agent *Agent) PendingTasks() int {
+	agent.mutex.Lock()
+	defer agent.mutex.Unlock()
+	return len(agent.queue)
+}
+
 func (agent *Agent) ClearQueue() {
 	agent.mutex.Lock()
 	defer agent.mutex.Unlock()

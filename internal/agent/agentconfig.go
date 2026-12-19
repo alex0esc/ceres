@@ -43,8 +43,8 @@ func loadAgentFromFile(path string, endpoints map[string]inference.Endpoint, cro
 	modelName := config.ReadEntry(cfg, "model_name", "qwen3.8")
 	reasoningEffort := config.ReadEntry(cfg, "reasoning_effort", string(responses.ReasoningEffortMedium))
 	reasoningSummary := config.ReadEntry(cfg, "reasoning_summary", false)
-	maxToolIterations := config.ReadEntry(cfg, "max_tool_iterations", 100)
-	maxToolResultTokens := config.ReadEntry(cfg, "max_tool_result_tokens", int64(20000))
+	maxToolIterations := config.ReadEntry(cfg, "tool_settings.max_iterations", 100)
+	maxToolResultTokens := config.ReadEntry(cfg, "tool_settings.max_result_tokens", int64(20000))
 	numMessagesToKeep := config.ReadEntry(cfg, "num_messages_to_keep", 8)
 	compressionThreshold := config.ReadEntry(cfg, "compression_threshold", int64(200000))
 	compressionPrompt := config.ReadEntry(cfg, "compression_prompt", "This is a message injected by the system, your task is to compress the current chat.\n"+
