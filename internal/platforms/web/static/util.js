@@ -335,22 +335,32 @@ function setConnectionState(state) {
 }
 
 const ORBIT_SVG = '<svg class="orbit-icon" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.25" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/><g class="orbit-satellite-wrap"><circle cx="8" cy="2.75" r="1.5" fill="currentColor"/></g></svg>';
+const WORKING_STATES = ["idle", "busy", "compressing"];
+
+// Applies the shared working-indicator look to any pill (the composer status
+// and the per-agent sidebar indicators). Idempotent: the DOM and classes only
+// change when the state really changes, so orbit animations are not restarted
+// by every poll. Returns the normalized state.
+function applyStateIndicator(pill, visual, label, next) {
+  const value = WORKING_STATES.includes(next) ? next : "idle";
+  if (!visual.firstElementChild) visual.innerHTML = ORBIT_SVG;
+  if (pill.dataset.state === value) return value;
+
+  pill.dataset.state = value;
+  pill.classList.remove(...WORKING_STATES);
+  pill.classList.add(value);
+  if (label) label.textContent = value;
+  return value;
+}
 
 // Idempotent on purpose: it is called on every status poll, every send and
-// every stream event. Rebuilding the icon or resetting the class on each call
-// restarted the orbit animation, so the DOM is only touched when the state
-// really changes. The icon itself is created exactly once.
+// every stream event.
 function setWorkingState(next) {
-  const valid = ["idle", "busy", "compressing"];
-  const value = valid.includes(next) ? next : "idle";
-  if (!stateVisual.firstElementChild) stateVisual.innerHTML = ORBIT_SVG;
-  if (statePill.dataset.state === value) return;
+  const previous = statePill.dataset.state;
+  const value = applyStateIndicator(statePill, stateVisual, stateLabel, next);
+  if (previous === value) return;
 
   workingState = value;
-  statePill.dataset.state = value;
-  statePill.classList.remove("idle", "busy", "compressing");
-  statePill.classList.add(value);
-  stateLabel.textContent = value;
 
   const stopping = workingState !== "idle";
   sendButton.classList.toggle("is-stop", stopping);

@@ -13,7 +13,7 @@
 - **History compression** – when a token limit is exceeded, the chat is summarized automatically.
 - **Usage inspection** – `/usage` shows current context tokens, compression-threshold usage, and an estimated breakdown by system prompt (including tool definitions), reasoning, tool call input/output, agent output, and user prompting. Images are approximated at 1000 tokens each. `/usage json` returns the same data as raw JSON and powers the hover tooltip on the web token counter.
 - **Persistent chat history** – each agent's conversation is stored in SQLite and restored on restart.
-- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`); Web (embedded responsive dashboard UI with optional password login, live history/token streaming via WebSocket, per-tab agent switching, agent sidebar with search and icons, dark theme, working-state indicator, token counter with hover usage breakdown, drag-and-drop image/file uploads with previews and preserved filenames, image viewer with preview/source/copy-link, public artifact download links, Markdown + LaTeX rendering with marked/DOMPurify/highlight.js/KaTeX, and slash-command autocomplete).
+- **Platforms** – Discord (DM listener with typing indicator, image uploads, slash commands, per-DM agent selection via `/agent list` and `/agent choose`); Web (embedded responsive dashboard UI with optional password login, live history/token streaming via WebSocket, per-tab agent switching, agent sidebar with search, icons and live per-agent working indicators (status and pending count in the tooltip), dark theme, working-state indicator, token counter with hover usage breakdown, drag-and-drop image/file uploads with previews and preserved filenames, image viewer with preview/source/copy-link, public artifact download links, Markdown + LaTeX rendering with marked/DOMPurify/highlight.js/KaTeX, and slash-command autocomplete).
 - **Reasoning/thinking** – support for reasoning summaries, shown or hidden via a toggle in the web UI.
 - **Headless server** – runs without a terminal; logs go to stderr and `logs/log.txt`, shutdown via SIGINT/SIGTERM.
 - **Dynamic TOML config** – missing config values are written automatically with defaults, preserving existing comments and formatting (two-space indentation, multi-line strings, dotted keys).
@@ -56,7 +56,7 @@ All configs live in `config/` as TOML:
 - `endpoints.toml` – LLM endpoints (base URL, API key), infrastructure (sandbox Docker host), and web tool settings (SearXNG, Firecrawl)
 - `wakeups.toml` – external/scheduled wakeups
 
-Per-agent tool settings (timeouts, result limits, wakeup permissions) live in
+Per-agent tool settings (iteration/result limits, timeouts, wakeup permissions) live in
 each agent's file under `[tool_settings.<tool>]`.
 
 When Ceres writes a missing value it inserts only that key: strings containing newlines become multi-line strings, arrays go one element per line, and nested keys use dotted notation under the deepest existing table. See [`CONFIGURATION.md`](CONFIGURATION.md) for the full reference.

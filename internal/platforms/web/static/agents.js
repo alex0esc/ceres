@@ -49,6 +49,67 @@ function updateActiveHighlight() {
   }
 }
 
+function agentIndicatorState(info) {
+  if (info && info.compressing) return "compressing";
+  const state = String((info && info.state) || "").toLowerCase();
+  return state === "busy" ? "busy" : "idle";
+}
+
+// Builds the compact top-right status for one agent: only the orbit icon from
+// the working indicator, with state and pending tasks exposed through the tooltip.
+function createAgentStatus(info) {
+  const wrap = el("div", "agent-status");
+  const pill = el("div", "state-pill agent-state-pill");
+  const visual = el("span", "state-visual");
+  pill.append(visual);
+  wrap.append(pill);
+  updateAgentStatusElement(wrap, info);
+  return wrap;
+}
+
+function updateAgentStatusElement(wrap, info) {
+  const pill = wrap.querySelector(".agent-state-pill");
+  const visual = pill.querySelector(".state-visual");
+  const state = applyStateIndicator(pill, visual, null, agentIndicatorState(info));
+  wrap.classList.toggle("hidden", state === "idle");
+  const pending = Math.max(0, Number(info && info.pending) || 0);
+  const label = state.charAt(0).toUpperCase() + state.slice(1);
+  const title = pending > 0 ? `${label} · ${pending} pending` : label;
+  if (pill.title !== title) pill.title = title;
+  if (pill.getAttribute("aria-label") !== title) pill.setAttribute("aria-label", title);
+}
+
+function updateAgentListStatuses() {
+  for (const item of agentList.children) {
+    if (!item.dataset || !item.dataset.agent) continue;
+    const info = agents.find((a) => a.name === item.dataset.agent);
+    const wrap = item.querySelector(".agent-status");
+    if (info && wrap) updateAgentStatusElement(wrap, info);
+  }
+}
+
+// Merges live per-agent status fields (state, compressing, pending) from the
+// status poll into the cached list and updates the indicators in place.
+function applyAgentStatuses(statuses) {
+  if (!Array.isArray(statuses)) return;
+  const byName = new Map(statuses.map((status) => [status.name, status]));
+  let changed = false;
+  for (const info of agents) {
+    const next = byName.get(info.name);
+    if (!next) continue;
+    const state = String(next.state || "").toLowerCase();
+    const compressing = !!next.compressing;
+    const pending = Math.max(0, Number(next.pending) || 0);
+    if (info.state !== state || !!info.compressing !== compressing || (Number(info.pending) || 0) !== pending) {
+      info.state = state;
+      info.compressing = compressing;
+      info.pending = pending;
+      changed = true;
+    }
+  }
+  if (changed) updateAgentListStatuses();
+}
+
 function renderAgentList() {
   const query = (agentSearch.value || "").trim().toLowerCase();
   const filtered = agents.filter((a) =>
@@ -81,7 +142,8 @@ function renderAgentList() {
     desc.textContent = view.description;
     text.append(name, desc);
 
-    item.append(icon, text);
+    const status = createAgentStatus(info);
+    item.append(icon, text, status);
 
     item.addEventListener("click", () => selectAgent(info.name));
     item.addEventListener("keydown", (event) => {

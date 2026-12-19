@@ -57,6 +57,8 @@ type agentInfo struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	State       string `json:"state"`
+	Compressing bool   `json:"compressing"`
+	Pending     int    `json:"pending"`
 }
 
 // commandInfo is the JSON-safe view of command.Command. Handlers are functions
@@ -93,8 +95,9 @@ func (w *Web) handleCommands(rw http.ResponseWriter, _ *http.Request) {
 }
 
 // handleStatus reports the selected agent's live token usage and compression
-// state. The browser polls it to keep the header counter and working indicator
-// in sync without waiting for a fresh WebSocket snapshot.
+// state, plus the live state of every agent for the sidebar indicators. The
+// browser polls it to keep the header counter and working indicators in sync
+// without waiting for a fresh WebSocket snapshot.
 func (w *Web) handleStatus(rw http.ResponseWriter, req *http.Request) {
 	agnt, ok := w.agentHandle(req.URL.Query().Get("agent"))
 	if !ok {
@@ -108,12 +111,13 @@ func (w *Web) handleStatus(rw http.ResponseWriter, req *http.Request) {
 		"compressing": agnt.ClientHandle().IsCompressing(),
 		"state":       strings.ToLower(agnt.State().String()),
 		"image_mode":  agnt.ImageMode(),
+		"agents":      w.agentInfos(),
 	})
 }
 
-// handleAgents lists all available agents in a stable order so the sidebar can
-// show them. "current" marks the agent a fresh WebSocket would attach to.
-func (w *Web) handleAgents(rw http.ResponseWriter, _ *http.Request) {
+// agentInfos snapshots every agent's metadata and live status in a stable
+// order.
+func (w *Web) agentInfos() []agentInfo {
 	w.mu.Lock()
 	agents := w.agents
 	w.mu.Unlock()
@@ -131,9 +135,16 @@ func (w *Web) handleAgents(rw http.ResponseWriter, _ *http.Request) {
 			Name:        agnt.Name(),
 			Description: agnt.Description(),
 			State:       agnt.State().String(),
+			Compressing: agnt.ClientHandle().IsCompressing(),
+			Pending:     agnt.PendingTasks(),
 		})
 	}
+	return infos
+}
 
+// handleAgents lists all available agents in a stable order so the sidebar can
+// show them. "current" marks the agent a fresh WebSocket would attach to.
+func (w *Web) handleAgents(rw http.ResponseWriter, _ *http.Request) {
 	current := ""
 	if agnt, ok := w.agentHandle(""); ok {
 		current = agnt.Name()
@@ -141,7 +152,7 @@ func (w *Web) handleAgents(rw http.ResponseWriter, _ *http.Request) {
 
 	rw.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(rw).Encode(map[string]any{
-		"agents":  infos,
+		"agents":  w.agentInfos(),
 		"current": current,
 	})
 }
