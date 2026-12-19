@@ -862,7 +862,7 @@ textarea:focus-visible, .sidebar-search input:focus-visible, .custom-icon-input:
 @keyframes viewerFade { from { opacity: 0; } to { opacity: 1; } }
 .viewer {
   position: relative; display: flex; flex-direction: column; overflow: hidden;
-  width: min(1100px, 100%); height: min(720px, 100%); border-radius: var(--r-3);
+  width: 66.6667vw; height: 80vh; max-width: 100%; max-height: 100%; border-radius: var(--r-3);
   background: var(--bg-deep); border: 1px solid var(--border-strong);
 }
 .viewer-head { flex: 0 0 61px; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 8px; border-bottom: 1px solid var(--border); position: relative; z-index: 2; }
@@ -914,14 +914,14 @@ textarea:focus-visible, .sidebar-search input:focus-visible, .custom-icon-input:
 .viewer-split { position: absolute; inset: 0; display: flex; }
 .viewer-pane { position: relative; flex: 1 1 50%; min-width: 0; overflow: auto; inset: auto; }
 .viewer-pane-source { background: var(--bg-deep); }
-.viewer-pane-preview { background: var(--bg-void); padding: 32px 44px; border-left: 1px solid var(--border); }
+.viewer-pane-preview { background: var(--bg-deep); padding: 32px 0; border-left: 1px solid var(--border); }
 .viewer-split[data-mode="source"] .viewer-pane-preview, .viewer-split[data-mode="preview"] .viewer-pane-source { display: none; }
 .viewer-split[data-mode="source"] .viewer-pane-source, .viewer-split[data-mode="preview"] .viewer-pane-preview { flex-basis: 100%; }
-.viewer-split[data-mode="preview"] .viewer-pane-preview { border-left: none; padding: 32px max(44px, calc((100% - 760px) / 2)); }
-.viewer-md { font-family: var(--font-prose); font-size: 17px; line-height: 1.7; }
+.viewer-split[data-mode="preview"] .viewer-pane-preview { border-left: none; }
+.viewer-md { width: 80%; margin: 0 auto; font-family: var(--font-prose); font-size: 17px; line-height: 1.7; }
 
 /* other files */
-.viewer-generic { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.viewer-generic { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: var(--bg-deep); }
 .viewer-generic-icon { color: var(--blue-bright); }
 .viewer-generic-name { font-size: 18px; font-weight: 500; color: var(--text-primary); max-width: 80%; text-align: center; overflow-wrap: anywhere; }
 .viewer-generic-size { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
@@ -933,6 +933,7 @@ textarea:focus-visible, .sidebar-search input:focus-visible, .custom-icon-input:
   .viewer-head { gap: 8px; padding: 0 10px 0 8px; }
   .viewer-stage { padding: 14px; }
   .viewer-pane-preview { padding: 20px; }
+  .viewer-md { width: 100%; margin: 0; }
 }
 
 /* ---- Send / Stop: one 42 x 42 tile, icon only ---- */
