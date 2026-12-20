@@ -4,6 +4,7 @@ go 1.27.0
 
 require (
 	github.com/bwmarrin/discordgo v0.29.0
+	github.com/deepnoodle-ai/risor/go/v3 v3.0.0
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/gorilla/websocket v1.4.2
 	github.com/openai/openai-go/v3 v3.46.0

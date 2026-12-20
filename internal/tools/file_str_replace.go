@@ -25,10 +25,12 @@ func (FileStrReplaceTool) Name() string {
 }
 
 func (FileStrReplaceTool) Description() string {
-	return "Replaces a unique, exact occurrence of 'old_str' with 'new_str' in a file inside the sandbox container. " +
+	return "PREFER this tool for every edit to an existing file instead of rewriting the whole file with bash " +
+		"(heredoc, cat >, sed -i): only the changed part is sent, which saves tokens and avoids shell-escaping " +
+		"and silent sed mistakes. Replaces a unique, exact occurrence of 'old_str' with 'new_str' in a file inside the sandbox container. " +
 		"'old_str' must match the file's current content exactly (including whitespace/indentation) and occur " +
 		"exactly once; if it is not unique, include more surrounding context. 'new_str' may be empty to delete " +
-		"'old_str'. Use file_read first to see the current content."
+		"'old_str'. Read the file first (e.g. with bash: cat -n or grep -n) to copy the exact current text."
 }
 
 func (FileStrReplaceTool) Parameters() map[string]any {

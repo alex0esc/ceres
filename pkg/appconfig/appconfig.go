@@ -27,3 +27,9 @@ func Get() *config.Config {
 	}
 	return cfg
 }
+
+// Loaded reports whether Load has run. It lets constructors that can also be
+// used in unit tests fall back to defaults when no app config is present.
+func Loaded() bool {
+	return cfg != nil
+}
