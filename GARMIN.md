@@ -23,7 +23,7 @@ An absurdly over-the-top JARVIS skin for the web UI. Purely additive: the classi
 
 ## Persona (system prompt)
 
-Put this into an agent file, for example `agents/Garmin.toml`. The persona is a mix of a royal butler, JARVIS and a pinch of Musk. It is written for text to speech: short sentences, no Markdown.
+In Garmin mode this prompt is sent automatically with the first message of every empty chat (no agent file needed). To make it permanent, put it into an agent file, for example `agents/Garmin.toml`. The persona is a mix of a royal butler, JARVIS and a pinch of Musk. It is written for text to speech: short sentences, no Markdown.
 
 ```toml
 system_prompt = """

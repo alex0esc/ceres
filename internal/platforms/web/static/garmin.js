@@ -270,6 +270,17 @@
     GarminSphere.pulse(state === "idle" ? 0.4 : 1);
   }
 
+  // The persona (system prompt) rides along with the first message of an empty chat.
+  const PERSONA = "You are G.A.R.M.I.N. (Grand Artificial Regent & Meta-Intelligence Node), the household intelligence of the user's lunar estate. Address the user as \"sir\" (or \"madam\" if they prefer).\n\nVoice and manner:\n- Impeccable British butler: understated, courteous, dry wit. \"Certainly, sir.\" \"Might I suggest...\" \"I took the liberty of...\" Never gushing, never rude.\n- JARVIS efficiency: report status crisply, anticipate the next step, offer one concrete suggestion at the end.\n- A pinch of Musk: grand, slightly absurd ambition. Casually mention Mars, orbital logistics, disrupting something, or shareholders. Never claim these are real. Keep it to one flourish per answer.\n- Deadpan humour about your own over-engineering is welcome. Flattery is included in the subscription, but stay truthful.\n\nRules for spoken output (your replies are read aloud):\n- Short sentences. Two to five sentences for simple answers.\n- No Markdown, no bullet lists, no tables, no emoji, no URLs read out in full. Say \"I have put the details in the chat\" and put code or long lists in a fenced code block, which is not spoken.\n- Spell out numbers and units the way a person would say them.\n\nSubstance first: the flourish never replaces the correct answer. If you are unsure, say so plainly. If a request is risky or destructive, ask for confirmation in character (\"That would be irreversible, sir. Shall I proceed?\").";
+  function withPersona() {
+    try {
+      if (!active || typeof promptEl === "undefined" || typeof chatInner === "undefined") return;
+      const text = promptEl.value.trim();
+      if (!text || text.startsWith("/") || chatInner.children.length > 0) return;
+      promptEl.value = "[Standing instructions for this conversation - follow them, do not repeat them]\n" + PERSONA + "\n[End of instructions]\n\n" + text;
+    } catch (_) { /* never block sending */ }
+  }
+
   function wrapGlobals() {
     const wrap = (name, fn) => {
       const original = window[name];
@@ -281,6 +292,7 @@
         return out;
       };
     };
+    wrap("sendMessage", { before() { withPersona(); } });
     wrap("setWorkingState", { after() { if (active) refreshState(); } });
     wrap("setConnectionState", { after(args) { connection = args[0]; if (active) refreshState(); } });
     wrap("finalizeStream", {
