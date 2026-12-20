@@ -6,7 +6,8 @@
 
 - **Multi-agent system** – a main agent plus subagents; tasks can be delegated to subagents in parallel (`subagent_call`), with cycle detection.
 - **Tool calling** – the agent invokes tools via the OpenAI Responses API.
-- **Per-agent sandbox** – each agent declares its own sandbox container (`sandbox_container_name` in its TOML), so several isolated sandboxes can run side by side; an empty string means the agent has no sandbox. Sandbox tools (bash, execute_code, file_*, view_image, discord attachments) exec into that container over the Docker API. Docker is optional: if the daemon is unreachable Ceres still starts (warning at boot) and the tools report exactly what's missing ("no sandbox container configured" / "not connected to docker daemon").
+- **Per-agent sandbox** - each agent declares its own sandbox container (`sandbox_container_name` in its TOML), so several isolated sandboxes can run side by side; an empty string means the agent has no sandbox. Sandbox tools (bash, file_*, view_image, discord attachments) exec into that container over the Docker API. Docker is optional: if the daemon is unreachable Ceres still starts (warning at boot) and the tools report exactly what's missing ("no sandbox container configured" / "not connected to docker daemon").
+- **In-process code tool** - `execute_code` evaluates small, side-effect-free Risor expression programs directly in the Go process without a sandbox: no filesystem, process, or network access exists, and it works even when the agent has no sandbox or Docker is unavailable. It supports `const` bindings, lambdas, higher-order list/map/string methods, typed recursion, and a `math` namespace; execution is bounded by a fixed 10s wall-clock timeout, a fixed maximum depth of 400, and configurable step, allocation-unit, and output limits (`tool_settings.execute_code` in `config/appconfig.toml`); source size is only limited by Risor's built-in 1 MiB cap.
 - **Scheduled wakeups** – one-shot (`fire_at`) or recurring (cron). Wakeups created by an agent are persisted in SQLite; external ones (from `wakeups.toml`) are read-only.
 - **Persistent memory** – each agent has its own SQLite database (`memory_sql` tool).
 - **Web tools** – web search (SearXNG) and content extraction (Firecrawl) returned as Markdown.
@@ -52,7 +53,7 @@ database/               SQLite DBs (memory per agent, histories, wakeups)
 
 All configs live in `config/` as TOML:
 
-- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, web address/password/default agent, timeouts), timezone, global tool settings (Discord upload size)
+- `appconfig.toml` – active platforms, platform settings (Discord token/IDs, web address/password/default agent, timeouts), timezone, global tool settings (Discord upload size, `execute_code` limits)
 - `endpoints.toml` – LLM endpoints (base URL, API key), infrastructure (sandbox Docker host), and web tool settings (SearXNG, Firecrawl)
 - `wakeups.toml` – external/scheduled wakeups
 
@@ -79,7 +80,7 @@ Stop with Ctrl+C or `docker compose down` (SIGTERM); both trigger a graceful shu
 
 ## Tech stack
 
-Go 1.27 · discordgo · Docker SDK · openai-go v3 · robfig/cron · modernc.org/sqlite · pelletier/go-toml/v2
+Go 1.27 · discordgo · Docker SDK · openai-go v3 · robfig/cron · Risor v3 · modernc.org/sqlite · pelletier/go-toml/v2
 
 ---
 

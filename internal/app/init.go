@@ -136,8 +136,6 @@ func registerInternalTools() {
 	tool.Register(tools.NewFileStrReplaceTool())
 	tool.Register(tools.NewFileAttachTool())
 	tool.Register(tools.NewFileDownloadTool())
-	tool.Register(tools.NewFileInsertTool())
-	tool.Register(tools.NewFileReadTool())
 	tool.Register(tools.NewGetTimeTool())
 	tool.Register(tools.NewSearxngTool())
 	tool.Register(tools.NewWebExtractTool())

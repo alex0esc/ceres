@@ -46,6 +46,9 @@ Process-wide settings. Everything here applies to all agents.
 | `discord.user_id`                        | string          | `"<id>"` | Discord user that receives DMs. |
 | `discord.message_timeout`                | duration        | `"1h0m0s"` | Idle timeout for Discord conversations. |
 | `tool_settings.discord.max_file_size_kb` | int             | `8192`  | Maximum file size the `discord_msg` tool may upload. |
+| `tool_settings.execute_code.max_steps` | int             | `100000` | Maximum Risor execution steps for `execute_code` (CPU budget). |
+| `tool_settings.execute_code.max_allocation_units` | int    | `50000` | Maximum allocation units for `execute_code` (deterministic memory budget; roughly 256 bytes per unit plus 16 bytes per step on 64-bit systems). |
+| `tool_settings.execute_code.max_output_bytes` | int   | `16384` | Maximum JSON result size returned by `execute_code` in bytes. |
 
 Example:
 
@@ -61,6 +64,9 @@ timezone = "Local"
 
 [tool_settings]
   discord.max_file_size_kb = 8192
+  execute_code.max_steps = 100000
+  execute_code.max_allocation_units = 50000
+  execute_code.max_output_bytes = 16384
 ```
 
 ## Endpoints
@@ -169,7 +175,7 @@ description = "The main agent of the system."
 sandbox_container_name = "ceres-sandbox"
 system_prompt = "You are <name>, a helpful AI assistant."
 
-enabled_tools = ["bash", "file_read", "web_search"]
+enabled_tools = ["bash", "file_str_replace", "web_search"]
 
 compression_threshold = 200000
 num_messages_to_keep = 8
@@ -195,7 +201,6 @@ tool is actually used. Missing values fall back to the defaults below.
 | `tool_settings.max_iterations`               | int      | `100`   | Maximum tool-call rounds per request. Exceeding it aborts the request with an error. |
 | `tool_settings.max_result_tokens`            | int      | `20000` | Maximum estimated token count (approx. 4 characters per token) of a single tool result. Larger results are replaced by an error message. |
 | `tool_settings.bash.timeout`                 | duration | `"2m0s"` | Maximum runtime of a `bash` command. |
-| `tool_settings.execute_code.timeout`         | duration | `"3m0s"` | Maximum runtime of an `execute_code` snippet. |
 | `tool_settings.subagent.timeout`             | duration | `"1h0m0s"` | How long `subagent_call` waits for each task. |
 | `tool_settings.memory_sql.max_rows`          | int      | `100`   | Maximum rows returned by `memory_sql`. |
 | `tool_settings.memory_sql.max_columns`       | int      | `50`    | Maximum columns returned by `memory_sql`. |
@@ -203,6 +208,12 @@ tool is actually used. Missing values fall back to the defaults below.
 | `tool_settings.wakeup.timeout`               | duration | `"1h0m0s"` | Maximum runtime of a wakeup task. |
 | `tool_settings.wakeup.can_create_repeatable` | bool     | `false` | Whether the agent may create cron-based wakeups. |
 | `tool_settings.wakeup.clear_history`         | bool     | `true`  | Whether a wakeup starts with an empty chat history. |
+
+`execute_code` limits are global rather than per-agent: configure them under
+`tool_settings.execute_code` in `config/appconfig.toml` (see the App config
+section above). The wall-clock timeout is fixed at 10s, the call/value depth is
+fixed at Risor's maximum of 400, and source size is only capped by Risor's
+built-in limit of 1,048,576 code points.
 
 Example:
 
