@@ -66,7 +66,8 @@
   function split(text) {
     const parts = text.match(/[^.!?;:\n]+[.!?;:]*\s*/g) || [text];
     const out = [];
-    for (const part of parts) {
+    for (let pi = 0; pi < parts.length; pi++) {
+      const part = parts[pi];
       let s = part.trim();
       while (s.length > 190) {
         const cut = s.lastIndexOf(",", 190) > 60 ? s.lastIndexOf(",", 190) + 1 : s.lastIndexOf(" ", 190);
@@ -74,6 +75,9 @@
         s = s.slice(cut > 0 ? cut : 190).trim();
       }
       if (s) out.push(s);
+      // Butler habit: every full stop is followed by a "sir" (not for decimals like 3.5 or "...").
+      const full = /[^.]\.$/.test(s) && (/\.\s+$/.test(part) || pi === parts.length - 1);
+      if (full && !/\bsir\.?$/i.test(s)) out.push("Sir.");
     }
     return out;
   }
