@@ -82,24 +82,15 @@ func (history *History) Copy() History {
 // and including the most recent real user prompt. If no user prompt exists, an
 // empty history is returned.
 //
-// Some tools (for example view_image and file_attach) append images/files as
-// EntryTypeUser entries so the model can see them. These are tool-output
-// artifacts, not real user turns. When such an entry is immediately followed by
-// an EntryTypeToolCall, undo skips it and continues searching for the real user
-// prompt.
+// User-role entries appended by tools (e.g. view_image and file_attach) use
+// EntryTypeUserTool and are skipped while searching for the real user prompt.
 func (history *History) Undo() History {
 	idx := -1
 	for i := len(history.Entries) - 1; i >= 0; i-- {
-		if history.Entries[i].Type != EntryTypeUser {
-			continue
+		if history.Entries[i].Type == EntryTypeUser {
+			idx = i
+			break
 		}
-		// Tool-generated user entries (e.g. view_image/file_attach) can be
-		// followed by another tool call in the same turn; skip them.
-		if i+1 < len(history.Entries) && history.Entries[i+1].Type == EntryTypeToolCall {
-			continue
-		}
-		idx = i
-		break
 	}
 	if idx < 0 {
 		return History{}

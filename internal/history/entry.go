@@ -20,6 +20,11 @@ const (
 	TokenTypeResetChat
 	// TokenTypeError carries a transient, non-persisted error message to consumers.
 	TokenTypeError
+
+	// EntryTypeUserTool is a user-role entry appended by a tool (e.g.
+	// view_image/file_attach images/files). It is sent and rendered like
+	// EntryTypeUser, but counted as tool output in usage and skipped by Undo.
+	EntryTypeUserTool
 )
 
 // Reasoning holds everything needed to replay a native reasoning item back to
@@ -83,7 +88,7 @@ type Token = Entry
 
 func (entry *Entry) String() string {
 	switch entry.Type {
-	case EntryTypeUser:
+	case EntryTypeUser, EntryTypeUserTool:
 		var b strings.Builder
 		if entry.hasImages() {
 			for _, image := range entry.Images {

@@ -34,7 +34,8 @@ func (ViewImageTool) Name() string {
 func (ViewImageTool) Description() string {
 	return "Reads one or more images from the sandbox container and appends them as a user prompt in the chat history. " +
 		"The paths may be absolute or relative to the sandbox working directory. A maximum image size applies per image configured by the user. " +
-		"Use this tool to inspect images in the sandbox to see if your code is working correctly or to extract data from documents."
+		"Use this tool to inspect images in the sandbox to see if your code is working correctly or to extract data from documents. " +
+		"Every image you view with this tool is also visible to the user in the chat, so you can also use it to present images to the user."
 }
 
 func (ViewImageTool) Parameters() map[string]any {
@@ -68,14 +69,7 @@ func (ViewImageTool) Handler() tool.ToolHandler {
 		var defSize int64 = 8192
 		maxSize := config.ReadEntry(handle.Config(), "tool_settings.view_image.max_size_kb", defSize) * 1024
 
-		type imageInfo struct {
-			Path     string `json:"path"`
-			MimeType string `json:"mime_type"`
-			Size     int64  `json:"size"`
-		}
-
 		imageInputs := make([]task.ImageInput, 0, len(args.Paths))
-		infos := make([]imageInfo, 0, len(args.Paths))
 		for _, imagePath := range args.Paths {
 			if strings.TrimSpace(imagePath) == "" {
 				return "", fmt.Errorf("view_image: path must not be empty")
@@ -83,7 +77,7 @@ func (ViewImageTool) Handler() tool.ToolHandler {
 
 			var buf bytes.Buffer
 			readCtx, cancel := context.WithTimeout(ctx, sandboxOpTimeout+2*killAfterBuffer)
-			size, err := streamFileFromContainer(readCtx, handle.SandboxContainer(), imagePath, &buf, maxSize)
+			_, err := streamFileFromContainer(readCtx, handle.SandboxContainer(), imagePath, &buf, maxSize)
 			cancel()
 			if err != nil {
 				return "", fmt.Errorf("view_image: %w", err)
@@ -103,23 +97,18 @@ func (ViewImageTool) Handler() tool.ToolHandler {
 				Base64Image: base64.StdEncoding.EncodeToString(imageData),
 				Filename:    filepath.Base(imagePath),
 			})
-			infos = append(infos, imageInfo{Path: imagePath, MimeType: mimeType, Size: size})
 		}
 
 		// Append all images in one user entry, like file_attach does for files.
-		handle.ClientHandle().AppendUserPrompt(task.Prompt{Images: imageInputs})
+		handle.ClientHandle().AppendUserToolPrompt(task.Prompt{Images: imageInputs})
 
-		// The appended user message contains the images themselves but no
-		// textual metadata, so path/mime_type/size are still new information.
-		out := struct {
-			Images  []imageInfo `json:"images"`
-			Message string      `json:"message"`
-		}{
-			Images:  infos,
-			Message: fmt.Sprintf("view_image succeeded: %d image(s) were appended to the chat.", len(infos)),
-		}
-
-		return marshalResult("view_image", out)
+		// filename, mime_type and appended_by_tool are already visible to the
+		// model through the user message that was just appended, so the result
+		// only confirms the outcome, matching file_attach.
+		return marshalResult("view_image", map[string]any{
+			"status": "ok",
+			"count":  len(imageInputs),
+		})
 	}
 }
 

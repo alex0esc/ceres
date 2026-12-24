@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -69,9 +70,13 @@ func loadAgentFromFile(path string, endpoints map[string]inference.Endpoint, cro
 		}
 
 		client := inference.NewClient(&endpoint, modelName)
+		client.AgentName = name
 		client.ExtraBody = extraBody
 		// ensure <name> works for all quantities
 		client.SystemPrompt = strings.ReplaceAll(systemPrompt, "<name>", name)
+		if err := client.ReloadCoreMemory(context.Background()); err != nil {
+			slog.Warn("failed to load core memory, starting with empty core memory", "agent", name, "error", err)
+		}
 		client.ReasoningEffort = responses.ReasoningEffort(reasoningEffort)
 		client.MaxToolIterations = maxToolIterations
 		client.MaxToolResultTokens = maxToolResultTokens

@@ -78,23 +78,29 @@ const toolBlocks = new Map();
 let lastToolBlock = null;
 
 // history.Entry.Type values (see internal/history/entry.go). Attached images
-// and files live on the user entry itself, there are no separate entry types.
+// and files live on user entries. USER_TOOL is a user-role entry appended by a
+// tool and is rendered exactly like USER.
 const ENTRY_TYPE = Object.freeze({
   USER: 0,
   ASSISTANT: 1,
   REASONING: 2,
   TOOL_CALL: 3,
   TOOL_RESULT: 4,
+  USER_TOOL: 8,
 });
 
 const ENTRY = {
   [ENTRY_TYPE.USER]: "user",
+  [ENTRY_TYPE.USER_TOOL]: "user",
   [ENTRY_TYPE.ASSISTANT]: "assistant",
   [ENTRY_TYPE.REASONING]: "reasoning",
   [ENTRY_TYPE.TOOL_CALL]: "tool_call",
   [ENTRY_TYPE.TOOL_RESULT]: "tool_result",
 };
-const TEXT_TYPES = new Set([ENTRY_TYPE.USER, ENTRY_TYPE.ASSISTANT, ENTRY_TYPE.REASONING]);
+const USER_TYPES = new Set([ENTRY_TYPE.USER, ENTRY_TYPE.USER_TOOL]);
+const TEXT_TYPES = new Set([ENTRY_TYPE.USER, ENTRY_TYPE.USER_TOOL, ENTRY_TYPE.ASSISTANT, ENTRY_TYPE.REASONING]);
+
+function isUserType(type) { return USER_TYPES.has(type); }
 
 function hasImages(entry) { return Array.isArray(entry?.images) && entry.images.length > 0; }
 function hasFiles(entry) { return Array.isArray(entry?.files) && entry.files.length > 0; }
@@ -428,10 +434,9 @@ function promptUndoCurrentChat() {
   let foundUserPrompt = false;
   for (let i = userRows.length - 1; i >= 0; i--) {
     const row = userRows[i];
-    const next = row.nextElementSibling;
-    // Tool-output user entries (e.g. view_image/file_attach) are followed by
-    // a tool call row in the same turn; skip them like backend Undo() does.
-    if (next && next.classList.contains("msg-row") && next.classList.contains("tool")) continue;
+    // Tool-appended user entries (e.g. view_image/file_attach) look like user
+    // messages but are skipped like backend Undo() does.
+    if (row.dataset.entryType === String(ENTRY_TYPE.USER_TOOL)) continue;
     lastUserText = row.dataset.userText || "";
     foundUserPrompt = true;
     break;

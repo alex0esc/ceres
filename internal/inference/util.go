@@ -1,12 +1,15 @@
 package inference
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
+	"github.com/alex0esc/ceres/internal/corememory"
 	"github.com/alex0esc/ceres/internal/history"
 	"github.com/alex0esc/ceres/internal/task"
 	"github.com/alex0esc/ceres/pkg/tool"
@@ -38,6 +41,38 @@ func (client *Client) ReplaceHistory(hist history.History) {
 	client.mutex.Unlock()
 }
 
+// ReloadCoreMemory loads the persisted core memory and applies it to the
+// system prompt for subsequent requests. It is called at startup and when the
+// chat is reloaded (clear or compression), not after individual tool edits.
+func (client *Client) ReloadCoreMemory(ctx context.Context) error {
+	name := strings.TrimSpace(client.AgentName)
+	if name == "" {
+		return nil
+	}
+	content, err := corememory.Load(ctx, name)
+	if err != nil {
+		return err
+	}
+	client.mutex.Lock()
+	client.coreMemory = content
+	client.mutex.Unlock()
+	return nil
+}
+
+// effectiveSystemPromptLocked returns the base system prompt with the cached
+// core memory appended. The caller must hold client.mutex.
+func (client *Client) effectiveSystemPromptLocked() string {
+	return corememory.AppendToSystemPrompt(client.SystemPrompt, client.coreMemory)
+}
+
+// effectiveSystemPrompt returns the base system prompt with the cached core
+// memory appended. It takes the current snapshot for one request.
+func (client *Client) effectiveSystemPrompt() string {
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
+	return client.effectiveSystemPromptLocked()
+}
+
 // interrupts the client while streaming and tells the modell
 func (client *Client) Interrupt() {
 	client.mutex.Lock()
@@ -65,7 +100,18 @@ func generateReasoningID() string {
 
 // appends a user prompt (text and/or images) to the history as a single entry
 func (client *Client) AppendUserPrompt(prompt task.Prompt) {
-	entry := history.Entry{Type: history.EntryTypeUser, Text: prompt.Text}
+	client.appendUserPrompt(prompt, history.EntryTypeUser)
+}
+
+// AppendUserToolPrompt appends a user-role entry injected by a tool (e.g.
+// view_image/file_attach images/files). It is sent and rendered like a normal
+// user entry, but counted as tool output in usage and skipped by Undo.
+func (client *Client) AppendUserToolPrompt(prompt task.Prompt) {
+	client.appendUserPrompt(prompt, history.EntryTypeUserTool)
+}
+
+func (client *Client) appendUserPrompt(prompt task.Prompt, entryType history.EntryType) {
+	entry := history.Entry{Type: entryType, Text: prompt.Text}
 
 	for _, img := range prompt.Images {
 		mimeType := img.MimeType
@@ -91,7 +137,7 @@ func (client *Client) AppendUserPrompt(prompt task.Prompt) {
 	client.history.Push(entry)
 	client.fullAnswer.Push(entry)
 	client.publishLocked(history.Token{
-		Type:   history.EntryTypeUser,
+		Type:   entryType,
 		Text:   prompt.Text,
 		Images: append([]history.Image(nil), entry.Images...),
 		Files:  append([]history.File(nil), entry.Files...),
@@ -107,7 +153,7 @@ func entriesToItems(entries []history.Entry) []responses.ResponseInputItemUnionP
 
 	for _, e := range entries {
 		switch e.Type {
-		case history.EntryTypeUser:
+		case history.EntryTypeUser, history.EntryTypeUserTool:
 			items = append(items, userEntryToItem(e))
 
 		case history.EntryTypeAssistant:
@@ -142,13 +188,15 @@ func entriesToItems(entries []history.Entry) []responses.ResponseInputItemUnionP
 
 func userEntryToItem(e history.Entry) responses.ResponseInputItemUnionParam {
 	content := responses.ResponseInputMessageContentListParam{}
+	appendedByTool := e.Type == history.EntryTypeUserTool
 
 	for _, img := range e.Images {
 		if img.Filename != "" {
 			meta, err := json.Marshal(struct {
-				Filename string `json:"filename"`
-				MimeType string `json:"mime_type"`
-			}{Filename: img.Filename, MimeType: img.MimeType})
+				Filename       string `json:"filename"`
+				MimeType       string `json:"mime_type"`
+				AppendedByTool bool   `json:"appended_by_tool"`
+			}{Filename: img.Filename, MimeType: img.MimeType, AppendedByTool: appendedByTool})
 			if err == nil {
 				content = append(content, responses.ResponseInputContentParamOfInputText(string(meta)))
 			}
@@ -167,9 +215,20 @@ func userEntryToItem(e history.Entry) responses.ResponseInputItemUnionParam {
 	}
 
 	// Files ride along in the same user item as images and text, one JSON
-	// object per file so the model sees token, filename and size.
+	// object per file so the model sees token, filename, size and whether the
+	// entry was appended by a tool or by the user.
 	for _, file := range e.Files {
-		data, err := json.Marshal(file)
+		data, err := json.Marshal(struct {
+			Token          string `json:"token"`
+			Filename       string `json:"filename"`
+			Size           int64  `json:"size"`
+			AppendedByTool bool   `json:"appended_by_tool"`
+		}{
+			Token:          file.Token,
+			Filename:       file.Filename,
+			Size:           file.Size,
+			AppendedByTool: appendedByTool,
+		})
 		if err != nil {
 			continue
 		}

@@ -12,7 +12,7 @@ import (
 func (client *Client) UsageBreakdown() history.UsageBreakdown {
 	client.mutex.Lock()
 	breakdown := client.history.UsageBreakdown()
-	systemPrompt := client.SystemPrompt
+	systemPrompt := client.effectiveSystemPromptLocked()
 	var toolsJSON []byte
 	if len(client.toolParams) > 0 {
 		toolsJSON, _ = json.Marshal(client.toolParams)

@@ -292,8 +292,11 @@ function makeMessage(role, type, timestamp) {
   }
 
   if (role === "user") {
-    // Dark bubble on the right, time below it (shown on hover).
+    // Dark bubble on the right, time below it (shown on hover). Real and
+    // tool-appended user entries render the same; the entry type is kept on
+    // the row so undo only picks up real user prompts.
     const row = el("div", "msg-row user");
+    row.dataset.entryType = String(type);
     const col = el("div", "msg-body user-col");
     const bubble = el("div", "msg-bubble user-bubble md-content");
     col.appendChild(bubble);
@@ -396,6 +399,7 @@ function frozenBubble(entry) {
 
   switch (entry.type) {
     case ENTRY_TYPE.USER:
+    case ENTRY_TYPE.USER_TOOL:
       message.row.dataset.userText = text || "";
       if (text) {
         renderMarkdownInto(message.body, text, true, true);
