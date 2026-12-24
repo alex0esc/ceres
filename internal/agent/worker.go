@@ -48,7 +48,12 @@ func (agent *Agent) worker() {
 			case task.TaskTypeClear:
 				agent.clearArtifacts()
 				agent.Client.ReplaceHistory(history.History{})
-				t.ResultCh <- task.TaskResult{Response: nil, Err: nil}
+				var reloadErr error
+				if err := agent.Client.ReloadCoreMemory(runCtx); err != nil {
+					slog.Error("failed to reload core memory after clear", "agent", agent.name, "error", err)
+					reloadErr = err
+				}
+				t.ResultCh <- task.TaskResult{Response: nil, Err: reloadErr}
 			case task.TaskTypeUndo:
 				undone := agent.Client.Snapshot().History
 				agent.Client.ReplaceHistory(undone.Undo())

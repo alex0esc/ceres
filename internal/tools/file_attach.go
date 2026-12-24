@@ -88,7 +88,7 @@ func (FileAttachTool) Handler() tool.ToolHandler {
 			})
 		}
 
-		handle.ClientHandle().AppendUserPrompt(task.Prompt{Files: files})
+		handle.ClientHandle().AppendUserToolPrompt(task.Prompt{Files: files})
 
 		// token, filename and size are already visible to the model through
 		// the user message that was just appended, so repeating them here

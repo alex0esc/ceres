@@ -36,6 +36,7 @@ func (s AgentState) String() string {
 // need to import the inference implementation.
 type ClientHandle interface {
 	AppendUserPrompt(prompt task.Prompt)
+	AppendUserToolPrompt(prompt task.Prompt)
 
 	// Subscribe registers a live subscriber without taking a snapshot. New
 	// consumers should normally use SnapshotAndSubscribe instead.

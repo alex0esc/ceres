@@ -6,7 +6,8 @@ const imageTokenEstimate int64 = 1000
 
 // UsageBreakdown is an estimate of how the context is distributed across the
 // conversation roles. Text tokens are derived from the stored text fields,
-// while every image is approximated as a fixed number of user-prompt tokens.
+// while every image is approximated as a fixed number of tokens for its role.
+// Entries appended by tools count as tool output.
 type UsageBreakdown struct {
 	System     int64
 	Reasoning  int64
@@ -22,23 +23,29 @@ func (u UsageBreakdown) Total() int64 {
 }
 
 // UsageBreakdown estimates tokens per conversation role from the text fields
-// in the history. Each image is approximated as user prompting instead of
-// counting its base64 data, and encrypted reasoning blobs are ignored.
+// in the history. Each image is approximated as a fixed token count in its
+// role instead of counting its base64 data, and encrypted reasoning blobs are
+// ignored. EntryTypeUserTool entries are counted as tool output.
 func (history History) UsageBreakdown() UsageBreakdown {
 	var (
-		reasoningRunes  int
-		toolInputRunes  int
-		toolOutputRunes int
-		agentRunes      int
-		userRunes       int
-		imageTokens     int64
+		reasoningRunes        int
+		toolInputRunes        int
+		toolOutputRunes       int
+		agentRunes            int
+		userRunes             int
+		userImageTokens       int64
+		toolOutputImageTokens int64
 	)
 
 	for _, entry := range history.Entries {
 		switch entry.Type {
 		case EntryTypeUser:
 			userRunes += utf8.RuneCountInString(entry.Text)
-			imageTokens += int64(len(entry.Images)) * imageTokenEstimate
+			userImageTokens += int64(len(entry.Images)) * imageTokenEstimate
+
+		case EntryTypeUserTool:
+			toolOutputRunes += utf8.RuneCountInString(entry.Text)
+			toolOutputImageTokens += int64(len(entry.Images)) * imageTokenEstimate
 
 		case EntryTypeAssistant:
 			agentRunes += utf8.RuneCountInString(entry.Text)
@@ -71,9 +78,9 @@ func (history History) UsageBreakdown() UsageBreakdown {
 	return UsageBreakdown{
 		Reasoning:  estimateTokensFromRunes(reasoningRunes),
 		ToolInput:  estimateTokensFromRunes(toolInputRunes),
-		ToolOutput: estimateTokensFromRunes(toolOutputRunes),
+		ToolOutput: estimateTokensFromRunes(toolOutputRunes) + toolOutputImageTokens,
 		Agent:      estimateTokensFromRunes(agentRunes),
-		User:       estimateTokensFromRunes(userRunes) + imageTokens,
+		User:       estimateTokensFromRunes(userRunes) + userImageTokens,
 	}
 }
 

@@ -204,6 +204,7 @@ tool is actually used. Missing values fall back to the defaults below.
 | `tool_settings.subagent.timeout`             | duration | `"1h0m0s"` | How long `subagent_call` waits for each task. |
 | `tool_settings.memory_sql.max_rows`          | int      | `100`   | Maximum rows returned by `memory_sql`. |
 | `tool_settings.memory_sql.max_columns`       | int      | `50`    | Maximum columns returned by `memory_sql`. |
+| `tool_settings.memory_core.max_tokens`       | int      | `1000`  | Maximum estimated token count (approx. 4 characters per token, same as `/usage`, plus 2 tokens per entry for list formatting) of the core memory managed by `memory_core` (all keys and values combined) and appended to the system prompt. |
 | `tool_settings.view_image.max_size_kb`       | int      | `8192`  | Maximum image size accepted by `view_image`. |
 | `tool_settings.wakeup.timeout`               | duration | `"1h0m0s"` | Maximum runtime of a wakeup task. |
 | `tool_settings.wakeup.can_create_repeatable` | bool     | `false` | Whether the agent may create cron-based wakeups. |

@@ -60,10 +60,10 @@ function finalizeStream() {
     renderFrame = 0;
   }
   const stick = shouldAutoScroll();
-  renderMarkdownInto(streamBubble, rawMarkdown, true, streamType === ENTRY_TYPE.USER);
+  renderMarkdownInto(streamBubble, rawMarkdown, true, isUserType(streamType));
   const row = streamBubble.closest(".msg-row");
   if (row) {
-    if (streamType === ENTRY_TYPE.USER) row.dataset.userText = rawMarkdown;
+    if (isUserType(streamType)) row.dataset.userText = rawMarkdown;
     row.classList.remove("streaming");
     stampMessageTime(row, Date.now());
   }
@@ -79,7 +79,7 @@ function scheduleStreamRender() {
     renderFrame = 0;
     if (!streamBubble) return;
     const stick = shouldAutoScroll();
-    renderMarkdownInto(streamBubble, rawMarkdown, true, streamType === ENTRY_TYPE.USER);
+    renderMarkdownInto(streamBubble, rawMarkdown, true, isUserType(streamType));
     if (stick) scrollToBottom();
   });
 }
@@ -103,7 +103,7 @@ function applyEntry(entry, schedule) {
     if (streamBubble && streamType !== entry.type) finalizeStream();
     if (!streamBubble) startStream(entry.type);
     rawMarkdown += entryText(entry);
-    if (entry.type === ENTRY_TYPE.USER && streamBubble) {
+    if (isUserType(entry.type) && streamBubble) {
       const row = streamBubble.closest(".msg-row");
       if (row) row.dataset.userText = rawMarkdown;
     }
@@ -132,7 +132,7 @@ function applySnapshot(frame) {
     applyEntry(entry, false);
   }
 
-  if (streamBubble) renderMarkdownInto(streamBubble, rawMarkdown, true, streamType === ENTRY_TYPE.USER);
+  if (streamBubble) renderMarkdownInto(streamBubble, rawMarkdown, true, isUserType(streamType));
   // The snapshot is the only place that builds the empty state. Rendering it
   // earlier (on load, on agent switch, on reset) made the orbit flash briefly.
   renderEmptyState();

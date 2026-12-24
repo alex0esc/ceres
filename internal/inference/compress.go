@@ -3,8 +3,10 @@ package inference
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
+	"github.com/alex0esc/ceres/internal/corememory"
 	"github.com/alex0esc/ceres/internal/history"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/responses"
@@ -72,7 +74,7 @@ func (client *Client) CompressHistory(ctx context.Context) error {
 	for i := 0; i < client.MaxToolIterations; i++ {
 		resp, err := client.endpoint.client.Responses.New(ctx, responses.ResponseNewParams{
 			Model:        client.modelName,
-			Instructions: openai.String(client.SystemPrompt),
+			Instructions: openai.String(client.effectiveSystemPrompt()),
 			Input: responses.ResponseNewParamsInputUnion{
 				OfInputItemList: inputItems,
 			},
@@ -123,11 +125,25 @@ func (client *Client) CompressHistory(ctx context.Context) error {
 	newHistory = append(newHistory, history.Entry{Type: history.EntryTypeUser, Text: summary})
 	newHistory = append(newHistory, toKeep...)
 
+	// Compression reloads the chat, so also pick up the latest core memory
+	// from the database. Load it before taking the client lock.
+	var coreContent string
+	var coreErr error
+	if client.AgentName != "" {
+		coreContent, coreErr = corememory.Load(ctx, client.AgentName)
+		if coreErr != nil {
+			slog.Warn("failed to reload core memory after compression", "agent", client.AgentName, "error", coreErr)
+		}
+	}
+
 	// Replace the history and tell consumers to reload in one critical section.
 	// TotalTokens (now part of the history) resets to 0 and is set again by the
 	// next response's usage.
 	client.mutex.Lock()
 	client.history = history.History{Entries: newHistory}
+	if client.AgentName != "" && coreErr == nil {
+		client.coreMemory = coreContent
+	}
 	client.publishLocked(history.Token{Type: history.TokenTypeResetChat})
 	client.mutex.Unlock()
 	return nil

@@ -140,6 +140,7 @@ func registerInternalTools() {
 	tool.Register(tools.NewSearxngTool())
 	tool.Register(tools.NewWebExtractTool())
 	tool.Register(tools.NewMemorySQLTool())
+	tool.Register(tools.NewMemoryCoreTool())
 	tool.Register(tools.NewSubagentListTool())
 	tool.Register(tools.NewSubagentCallTool())
 	tool.Register(tools.NewViewImageTool())

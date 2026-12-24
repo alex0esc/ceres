@@ -24,12 +24,17 @@ var _ handles.ClientHandle = (*Client)(nil)
 type Client struct {
 	endpoint            *Endpoint
 	modelName           string
+	AgentName           string
 	ExtraBody           map[string]any
 	UseReasoningSummary bool
 
 	// other
 	ReasoningEffort openai.ReasoningEffort
 	SystemPrompt    string
+	// coreMemory is the cached core memory appended to SystemPrompt. It is
+	// guarded by mutex and only refreshed when the chat is reloaded, keeping
+	// the system prompt stable within a chat for KV-cache efficiency.
+	coreMemory string
 
 	// history
 	// History, partialAnswer, isCompressing and subscriptions are guarded by
@@ -296,7 +301,7 @@ type streamOutcome struct {
 func (client *Client) streamOnce(runCtx context.Context) streamOutcome {
 	stream := client.endpoint.client.Responses.NewStreaming(runCtx, responses.ResponseNewParams{
 		Model:        client.modelName,
-		Instructions: openai.String(client.SystemPrompt),
+		Instructions: openai.String(client.effectiveSystemPrompt()),
 		Input: responses.ResponseNewParamsInputUnion{
 			OfInputItemList: entriesToItems(client.history.Entries),
 		},
