@@ -70,7 +70,7 @@ func (MemoryCoreTool) Handler() tool.ToolHandler {
 			return "", fmt.Errorf("memory_core: invalid arguments: %w", err)
 		}
 
-		maxTokens := config.ReadEntry(handle.Config(), "tool_settings.memory_core.max_tokens", int64(1000))
+		maxTokens := config.ReadEntry(handle.Config(), "tool_settings.memory_core.max_tokens", int64(2000))
 		if maxTokens <= 0 {
 			return "", fmt.Errorf("memory_core: tool_settings.memory_core.max_tokens must be positive")
 		}
