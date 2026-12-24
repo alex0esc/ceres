@@ -29,6 +29,7 @@ func (MemoryCoreTool) Name() string {
 
 func (MemoryCoreTool) Description() string {
 	return "Your own persistent core memory: a key-value table shown in your system prompt inside the <core_memory> tags. " +
+		"If there are no <core_memory> tags in your system prompt, your core memory is currently empty. " +
 		"Each call sets one entry: 'key' (short, no whitespace, e.g. script_list) and 'value' (e.g. pdf, browser), replacing its old value; an empty 'value' deletes the entry. " +
 		"Changes are written to the database immediately, though the system prompt and its <core_memory> block only refresh when the chat reloads (clear, compression, or restart); " +
 		"the prompt may still show the old contents, but always work with the memory as you just updated it. " +
