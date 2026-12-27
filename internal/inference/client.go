@@ -49,10 +49,14 @@ type Client struct {
 	toolParams          []responses.ToolUnionParam
 	MaxToolIterations   int
 	MaxToolResultTokens int64
+	// pendingUserToolEntries holds user entries queued by tool handlers (e.g.
+	// view_image/file_attach) and is flushed after all tool results of the
+	// current response, keeping tool calls and results adjacent.
+	pendingUserToolEntries []history.Entry
 
 	// sync
-	// mutex guards History, partialAnswer, isCompressing, subscriptions and
-	// cancelActiveRun.
+	// mutex guards history, partialAnswer, pendingUserToolEntries,
+	// isCompressing, subscriptions and cancelActiveRun.
 	mutex           sync.Mutex
 	cancelActiveRun context.CancelFunc
 
@@ -96,6 +100,7 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 	// streamed deltas and the stored history.
 	client.mutex.Lock()
 	client.partialAnswer = nil
+	client.pendingUserToolEntries = nil
 	for _, item := range output {
 		switch v := item.AsAny().(type) {
 
@@ -144,6 +149,7 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 
 	// Execute the calls outside the lock; tool handlers can be slow.
 	for _, v := range calls {
+		pendingBefore := client.pendingUserToolCount()
 		t, ok := client.tools[v.Name]
 
 		var result string
@@ -152,6 +158,7 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 		} else {
 			out, err := t.Handler()(ctx, v.Arguments, handle)
 			if err != nil {
+				client.discardPendingUserToolEntriesSince(pendingBefore)
 				result = toolErrorResult(err.Error())
 			} else if resultTokens := history.EstimateTokens(out); resultTokens > client.MaxToolResultTokens {
 				result = toolErrorResult(fmt.Sprintf("tool result is too large, max is %d tokens, but was %d", client.MaxToolResultTokens, resultTokens))
@@ -173,6 +180,10 @@ func (client *Client) handleToolCalls(ctx context.Context, output []responses.Re
 
 		client.fullAnswer.Push(resultEntry.Copy())
 	}
+
+	// Append user-role media entries only after every tool call has its
+	// result, so no user message sits between a tool call and its output.
+	client.flushPendingUserToolEntries()
 
 	return foundCall
 }
