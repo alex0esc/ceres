@@ -84,12 +84,11 @@ function scheduleStreamRender() {
   });
 }
 
-// Tool results are rendered into the card that the tool call already created,
-// so frozenBubble returns an element that is mounted already. appendChild would
-// move that card to the end of the chat - past a file bubble that arrived
-// between call and result. Mount only rows that are not in the DOM yet.
+// Rendered entries are appended in history order. Tool results mutate the card
+// created by their call and re-appending it keeps that card in the correct
+// position now that tool-appended user entries arrive after all tool results.
 function mountFrozen(bubble) {
-  if (bubble && bubble.parentElement !== chatInner) chatInner.appendChild(bubble);
+  if (bubble) chatInner.appendChild(bubble);
 }
 
 // Route one entry to the right renderer. Snapshots replay several entries at
