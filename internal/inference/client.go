@@ -85,11 +85,10 @@ func NewClient(endpoint *Endpoint, modelName string) *Client {
 	}
 }
 
-// executes all items found in a response output in their original order:
-// message-text items are appended to the history as assistant turns,
-// function-call items are executed and their call+result appended.
-// Returns the concatenated assistant text found in this output, whether
-// any tool calls were found, and an error if one occurred.
+// handleToolCalls appends all items found in a response output in their
+// original order: reasoning and message-text items become history entries,
+// function-call items are executed and their call+result appended. It reports
+// whether any tool calls were found.
 func (client *Client) handleToolCalls(ctx context.Context, output []responses.ResponseOutputItemUnion, handle handles.AgentHandle) bool {
 	foundCall := false
 	var calls []responses.ResponseFunctionToolCall

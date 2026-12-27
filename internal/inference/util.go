@@ -101,7 +101,10 @@ func generateReasoningID() string {
 
 // appends a user prompt (text and/or images) to the history as a single entry
 func (client *Client) AppendUserPrompt(prompt task.Prompt) {
-	client.appendUserPrompt(prompt, history.EntryTypeUser)
+	entry := newUserPromptEntry(prompt, history.EntryTypeUser)
+	client.mutex.Lock()
+	client.pushUserPromptEntryLocked(entry)
+	client.mutex.Unlock()
 }
 
 // AppendUserToolPrompt queues a user-role entry injected by a tool (e.g.
@@ -165,13 +168,6 @@ func newUserPromptEntry(prompt task.Prompt, entryType history.EntryType) history
 		})
 	}
 	return entry
-}
-
-func (client *Client) appendUserPrompt(prompt task.Prompt, entryType history.EntryType) {
-	entry := newUserPromptEntry(prompt, entryType)
-	client.mutex.Lock()
-	client.pushUserPromptEntryLocked(entry)
-	client.mutex.Unlock()
 }
 
 func (client *Client) pushUserPromptEntryLocked(entry history.Entry) {

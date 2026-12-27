@@ -49,7 +49,6 @@ func LoadEndpointsFromConfig() (map[string]Endpoint, error) {
 		}
 
 		endpoints[e.Name] = *NewEndpoint(
-			e.Name,
 			e.BaseURL,
 			e.APIKey,
 		)
