@@ -37,6 +37,7 @@ func (client *Client) RegisterTool(t tool.Tool) {
 func (client *Client) ReplaceHistory(hist history.History) {
 	client.mutex.Lock()
 	client.history = hist
+	client.pendingUserToolEntries = nil
 	client.publishLocked(history.Token{Type: history.TokenTypeResetChat})
 	client.mutex.Unlock()
 }
@@ -103,14 +104,45 @@ func (client *Client) AppendUserPrompt(prompt task.Prompt) {
 	client.appendUserPrompt(prompt, history.EntryTypeUser)
 }
 
-// AppendUserToolPrompt appends a user-role entry injected by a tool (e.g.
+// AppendUserToolPrompt queues a user-role entry injected by a tool (e.g.
 // view_image/file_attach images/files). It is sent and rendered like a normal
-// user entry, but counted as tool output in usage and skipped by Undo.
+// user entry, but counted as tool output in usage and skipped by Undo. The
+// entry is pushed into the history only after all tool results of the current
+// response, so no user message sits between a tool call and its output.
 func (client *Client) AppendUserToolPrompt(prompt task.Prompt) {
-	client.appendUserPrompt(prompt, history.EntryTypeUserTool)
+	entry := newUserPromptEntry(prompt, history.EntryTypeUserTool)
+	client.mutex.Lock()
+	client.pendingUserToolEntries = append(client.pendingUserToolEntries, entry)
+	client.mutex.Unlock()
 }
 
-func (client *Client) appendUserPrompt(prompt task.Prompt, entryType history.EntryType) {
+func (client *Client) pendingUserToolCount() int {
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
+	return len(client.pendingUserToolEntries)
+}
+
+func (client *Client) discardPendingUserToolEntriesSince(count int) {
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
+	if count < len(client.pendingUserToolEntries) {
+		client.pendingUserToolEntries = client.pendingUserToolEntries[:count]
+	}
+}
+
+// flushPendingUserToolEntries pushes all queued tool user entries into the
+// history and fullAnswer and publishes them in order.
+func (client *Client) flushPendingUserToolEntries() {
+	client.mutex.Lock()
+	entries := client.pendingUserToolEntries
+	client.pendingUserToolEntries = nil
+	for _, entry := range entries {
+		client.pushUserPromptEntryLocked(entry)
+	}
+	client.mutex.Unlock()
+}
+
+func newUserPromptEntry(prompt task.Prompt, entryType history.EntryType) history.Entry {
 	entry := history.Entry{Type: entryType, Text: prompt.Text}
 
 	for _, img := range prompt.Images {
@@ -132,18 +164,26 @@ func (client *Client) appendUserPrompt(prompt task.Prompt, entryType history.Ent
 			Size:     file.Size,
 		})
 	}
+	return entry
+}
 
+func (client *Client) appendUserPrompt(prompt task.Prompt, entryType history.EntryType) {
+	entry := newUserPromptEntry(prompt, entryType)
 	client.mutex.Lock()
+	client.pushUserPromptEntryLocked(entry)
+	client.mutex.Unlock()
+}
+
+func (client *Client) pushUserPromptEntryLocked(entry history.Entry) {
 	client.history.Push(entry)
 	client.fullAnswer.Push(entry)
 	client.publishLocked(history.Token{
-		Type:   entryType,
-		Text:   prompt.Text,
+		Type:   entry.Type,
+		Text:   entry.Text,
 		Images: append([]history.Image(nil), entry.Images...),
 		Files:  append([]history.File(nil), entry.Files...),
 	})
 	client.publishLocked(history.Token{Type: history.TokenTypeEndOfSequence})
-	client.mutex.Unlock()
 }
 
 // entriesToItems converts history entries back into OpenAI input items,
