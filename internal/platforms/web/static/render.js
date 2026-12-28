@@ -24,12 +24,45 @@ const mathExtensions = [
     renderer(token) { return escapeMathText(token.text); },
   },
   {
+    name: "mathBracketBlock",
+    level: "block",
+    start(src) { return src.indexOf("\\["); },
+    tokenizer(src) {
+      const match = /^\\\[[ \t]*(?:\r?\n)?([\s\S]*?)\\\][ \t]*(?:\r?\n|$)/.exec(src);
+      if (!match) return;
+      return { type: "mathBlock", raw: match[0], text: match[0] };
+    },
+    renderer(token) { return escapeMathText(token.text); },
+  },
+  {
     name: "mathInline",
     level: "inline",
     start(src) { return src.indexOf("$"); },
     tokenizer(src) {
       if (src.startsWith("$$")) return;
       const match = /^\$([^$\n]+?)\$/.exec(src);
+      if (!match) return;
+      return { type: "mathInline", raw: match[0], text: match[0] };
+    },
+    renderer(token) { return escapeMathText(token.text); },
+  },
+  {
+    name: "mathParenInline",
+    level: "inline",
+    start(src) { return src.indexOf("\\("); },
+    tokenizer(src) {
+      const match = /^\\\(([\s\S]*?)\\\)/.exec(src);
+      if (!match) return;
+      return { type: "mathInline", raw: match[0], text: match[0] };
+    },
+    renderer(token) { return escapeMathText(token.text); },
+  },
+  {
+    name: "mathBracketInline",
+    level: "inline",
+    start(src) { return src.indexOf("\\["); },
+    tokenizer(src) {
+      const match = /^\\\[([\s\S]*?)\\\]/.exec(src);
       if (!match) return;
       return { type: "mathInline", raw: match[0], text: match[0] };
     },
