@@ -60,7 +60,7 @@ func NewWeb() *Web {
 	return &Web{
 		addr:           config.ReadEntry(cfg, "web.addr", "127.0.0.1:8080"),
 		defaultAgent:   config.ReadEntry(cfg, "web.default_agent", ""),
-		messageTimeout: config.ReadEntry(cfg, "web.message_timeout", time.Hour),
+		messageTimeout: config.ReadEntry(cfg, "web.message_timeout", 3*time.Hour),
 		password:       config.ReadEntry(cfg, "web.password", ""),
 		sessions:       newSessionStore(),
 	}

@@ -28,11 +28,11 @@ func (u UsageBreakdown) Total() int64 {
 // ignored. EntryTypeUserTool entries are counted as tool output.
 func (history History) UsageBreakdown() UsageBreakdown {
 	var (
-		reasoningRunes        int
-		toolInputRunes        int
-		toolOutputRunes       int
-		agentRunes            int
-		userRunes             int
+		reasoningTokens       int64
+		toolInputTokens       int64
+		toolOutputTokens      int64
+		agentTokens           int64
+		userTokens            int64
 		userImageTokens       int64
 		toolOutputImageTokens int64
 	)
@@ -40,59 +40,54 @@ func (history History) UsageBreakdown() UsageBreakdown {
 	for _, entry := range history.Entries {
 		switch entry.Type {
 		case EntryTypeUser:
-			userRunes += utf8.RuneCountInString(entry.Text)
+			userTokens += EstimateTokens(entry.Text)
 			userImageTokens += int64(len(entry.Images)) * imageTokenEstimate
 
 		case EntryTypeUserTool:
-			toolOutputRunes += utf8.RuneCountInString(entry.Text)
+			toolOutputTokens += EstimateTokens(entry.Text)
 			toolOutputImageTokens += int64(len(entry.Images)) * imageTokenEstimate
 
 		case EntryTypeAssistant:
-			agentRunes += utf8.RuneCountInString(entry.Text)
+			agentTokens += EstimateTokens(entry.Text)
 
 		case EntryTypeReasoning:
 			if entry.Reasoning == nil {
 				continue
 			}
 			for _, summary := range entry.Reasoning.Summary {
-				reasoningRunes += utf8.RuneCountInString(summary)
+				reasoningTokens += EstimateTokens(summary)
 			}
 			for _, content := range entry.Reasoning.Content {
-				reasoningRunes += utf8.RuneCountInString(content)
+				reasoningTokens += EstimateTokens(content)
 			}
 
 		case EntryTypeToolCall:
 			if entry.ToolCall == nil {
 				continue
 			}
-			toolInputRunes += utf8.RuneCountInString(entry.ToolCall.Arguments)
+			toolInputTokens += EstimateTokens(entry.ToolCall.Arguments)
 
 		case EntryTypeToolResult:
 			if entry.ToolResult == nil {
 				continue
 			}
-			toolOutputRunes += utf8.RuneCountInString(entry.ToolResult.Output)
+			toolOutputTokens += EstimateTokens(entry.ToolResult.Output)
 		}
 	}
 
 	return UsageBreakdown{
-		Reasoning:  estimateTokensFromRunes(reasoningRunes),
-		ToolInput:  estimateTokensFromRunes(toolInputRunes),
-		ToolOutput: estimateTokensFromRunes(toolOutputRunes) + toolOutputImageTokens,
-		Agent:      estimateTokensFromRunes(agentRunes),
-		User:       estimateTokensFromRunes(userRunes) + userImageTokens,
+		Reasoning:  reasoningTokens,
+		ToolInput:  toolInputTokens,
+		ToolOutput: toolOutputTokens + toolOutputImageTokens,
+		Agent:      agentTokens,
+		User:       userTokens + userImageTokens,
 	}
 }
 
-// EstimateTokens approximates the token count of a standalone string such as
-// the system prompt or serialized tool definitions.
+// EstimateTokens approximates token count at roughly four characters per
+// token. For the percentage breakdown only the relative sizes matter.
 func EstimateTokens(text string) int64 {
-	return estimateTokensFromRunes(utf8.RuneCountInString(text))
-}
-
-// estimateTokensFromRunes approximates token count at roughly four characters
-// per token. For the percentage breakdown only the relative sizes matter.
-func estimateTokensFromRunes(runes int) int64 {
+	runes := utf8.RuneCountInString(text)
 	if runes <= 0 {
 		return 0
 	}

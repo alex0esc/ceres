@@ -53,6 +53,18 @@ func (client *Client) CompressHistory(ctx context.Context) error {
 	}()
 
 	cutoff := totalMessages - client.NumMessagesToKeep
+	// Never split a tool call from its result: move the boundary back until
+	// the kept suffix starts with a normal entry (user, assistant or reasoning).
+	for cutoff > 0 {
+		t := entries[cutoff].Type
+		if t != history.EntryTypeToolCall && t != history.EntryTypeToolResult {
+			break
+		}
+		cutoff--
+	}
+	if cutoff <= 0 {
+		return nil
+	}
 	toCompress := entries[:cutoff]
 	toKeep := entries[cutoff:]
 

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alex0esc/ceres/internal/history"
 	"github.com/alex0esc/ceres/internal/task"
@@ -201,6 +202,7 @@ func toolErrorResult(msg string) string {
 // is kept in sync for snapshots. Tool-call lifecycle events are published too.
 // HINT do not execute this at the same time if another AskStream call or CompressHistory call is running
 func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle handles.AgentHandle) (*history.History, error, bool) {
+	startedAt := time.Now()
 	client.AppendUserPrompt(prompt)
 
 	//allow cancable context with thread safety
@@ -251,7 +253,8 @@ func (client *Client) AskStream(ctx context.Context, prompt task.Prompt, handle 
 			if outcome.timedOut {
 				client.persistInterrupted()
 				client.fullAnswer.TotalTokens = max(0, client.TotalTokens()-startTokens)
-				return &client.fullAnswer, fmt.Errorf("agent run timed out"), false
+				elapsed := time.Since(startedAt).Round(time.Second)
+				return &client.fullAnswer, fmt.Errorf("inference: agent timed out after %s: %w", elapsed, context.DeadlineExceeded), false
 			}
 
 			if outcome.err != nil {
