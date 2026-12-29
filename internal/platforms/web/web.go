@@ -116,6 +116,8 @@ func (w *Web) handler(assets fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/status", w.handleStatus)
 	mux.HandleFunc("POST /api/message", w.handleMessage)
 	mux.HandleFunc("GET /download/{agent}/{token}", w.handleDownload)
+	mux.HandleFunc("GET /api/music", w.handleMusicList)
+	mux.HandleFunc("GET /music/{name}", w.handleMusicFile)
 	return w.requireAuth(mux)
 }
 

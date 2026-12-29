@@ -1,0 +1,277 @@
+/* =====================================================================
+   GARMIN mode. Everything is scoped to body.garmin or .gm-*; the classic UI
+   is untouched when the mode is off. Rules of this file: maximum glow.
+   ===================================================================== */
+:root {
+  --gm-cy: #00f0ff; --gm-go: #ffd166; --gm-gr: #00ff9d; --gm-pu: #c084fc; --gm-rd: #ff3366;
+  --gm-dim: #8f9bc4; --gm-bg: #04060a; --gm-panel: rgba(8, 12, 20, 0.86);
+}
+
+.gm-launch {
+  position: fixed; left: 14px; bottom: 14px; z-index: 60;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px 7px 8px; border-radius: 999px;
+  font: 500 11px/1 var(--font-mono); letter-spacing: .14em; color: var(--gm-go);
+  background: rgba(10, 8, 2, .85); border: 1px solid rgba(255, 209, 102, .5); cursor: pointer;
+  box-shadow: 0 0 10px rgba(255, 209, 102, .35), 0 0 28px rgba(255, 209, 102, .15);
+  transition: transform .15s, box-shadow .15s;
+}
+.gm-launch span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #04060a; background: var(--gm-go); font-weight: 700; }
+.gm-launch:hover { transform: translateY(-1px); box-shadow: 0 0 14px rgba(255, 209, 102, .6), 0 0 40px rgba(255, 209, 102, .3); }
+.gm-launch.hidden { display: none; }
+
+.gm-hud, .gm-ticker, .gm-stage { display: none; }
+
+body.garmin { background: var(--gm-bg); }
+body.garmin .gm-hud {
+  position: fixed; top: 0; left: 0; right: 0; height: 36px; z-index: 70;
+  display: flex; align-items: center; gap: 14px; padding: 0 14px;
+  background: rgba(6, 9, 15, .96); border-bottom: 1px solid rgba(0, 240, 255, .4);
+  box-shadow: 0 0 14px rgba(0, 240, 255, .25);
+  font: 400 10.5px/1 var(--font-mono); letter-spacing: .06em; color: var(--gm-dim); white-space: nowrap; overflow: hidden;
+}
+body.garmin .gm-ticker {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 28px; z-index: 70;
+  display: flex; align-items: center; gap: 12px; padding: 0 14px; overflow: hidden;
+  background: rgba(5, 7, 12, .96); border-top: 1px solid rgba(255, 209, 102, .4);
+  box-shadow: 0 0 14px rgba(255, 209, 102, .2);
+  font: 400 10px/1 var(--font-mono); letter-spacing: .05em; color: #cbc9cc;
+}
+.gm-ticker-track { display: flex; white-space: nowrap; animation: gm-marquee 60s linear infinite; }
+@keyframes gm-marquee { to { transform: translateX(-50%); } }
+
+.gm-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gm-go); flex: none; box-shadow: 0 0 4px #fff, 0 0 10px var(--gm-go), 0 0 22px var(--gm-go); }
+.gm-dot.red { background: var(--gm-rd); box-shadow: 0 0 4px #fff, 0 0 10px var(--gm-rd), 0 0 18px var(--gm-rd); animation: gm-blink 1.4s infinite; }
+.gm-dot.cyan { background: var(--gm-cy); box-shadow: 0 0 4px #fff, 0 0 10px var(--gm-cy); }
+@keyframes gm-blink { 50% { opacity: .35; } }
+
+.gm-title { color: #fff; font-weight: 500; letter-spacing: .12em; font-size: 12px; text-shadow: 1px 1px 0 #092234, 2px 2px 0 #092234, 0 0 10px var(--gm-cy); }
+.gm-badge { padding: 4px 9px; border-radius: 3px; font-weight: 500; font-size: 10px; border: 1px solid; }
+.gm-badge.cyan { color: var(--gm-cy); border-color: rgba(0, 240, 255, .65); background: #121c2e; box-shadow: 0 0 10px rgba(0, 240, 255, .35); }
+.gm-badge.gold { color: var(--gm-go); border-color: rgba(255, 209, 102, .7); background: #1e180b; box-shadow: 0 0 10px rgba(255, 209, 102, .35); }
+.gm-stat i { font-style: normal; margin-right: 7px; }
+.gm-stat b { font-weight: 500; font-size: 11px; text-shadow: 0 0 8px currentColor; }
+.cy { color: var(--gm-cy); } .go { color: var(--gm-go); } .gr { color: var(--gm-gr); } .pu { color: var(--gm-pu); } .rd { color: var(--gm-rd); } .dim { color: var(--gm-dim); }
+.gm-spacer { flex: 1; }
+@media (max-width: 1500px) { .hide-lg { display: none; } }
+@media (max-width: 1280px) { .hide-md { display: none; } }
+
+.gm-btn {
+  font: 500 10px/1 var(--font-mono); letter-spacing: .08em; color: #cbc9cc; cursor: pointer;
+  padding: 7px 11px; border-radius: 4px; background: #0c121d; border: 1px solid rgba(143, 155, 196, .5);
+}
+.gm-btn:hover { color: #fff; border-color: var(--gm-cy); box-shadow: 0 0 10px rgba(0, 240, 255, .45); }
+.gm-btn.small { width: 100%; margin-top: 6px; padding: 6px; color: var(--gm-cy); border-color: rgba(0, 240, 255, .45); }
+
+/* ---- layout: sidebar | stage | chat ---------------------------------- */
+body.garmin { --sidebar-w: 224px; }
+body.garmin .app-shell { position: fixed; top: 36px; bottom: 28px; left: 0; right: 0; width: auto; height: auto; }
+body.garmin .sidebar-title, body.garmin .logo-tooltip { display: none; }
+body.garmin .sidebar-header { height: 76px; padding: 0 14px; }
+body.garmin .sidebar { background: rgba(6, 8, 14, .96); border-right: 1px solid rgba(0, 240, 255, .35); box-shadow: 0 0 18px rgba(0, 240, 255, .12); }
+body.garmin .main { flex: 0 0 520px; width: 520px; border-left: 1px solid rgba(0, 240, 255, .45); box-shadow: -4px 0 24px rgba(0, 240, 255, .12); background: #07090f; }
+body.garmin .gm-stage { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; }
+body.garmin .gm-launch { display: none; }
+@media (max-width: 1100px) { body.garmin .gm-stage { display: none; } body.garmin .main { flex: 1 1 auto; width: auto; } }
+
+.gm-window { position: relative; flex: 1 1 auto; min-height: 260px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, rgba(30, 60, 110, .38), rgba(4, 6, 10, 0) 70%), #04060a; }
+.gm-window::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; opacity: .5;
+  background: repeating-linear-gradient(to bottom, rgba(143, 155, 196, .05) 0 1px, transparent 1px 4px); }
+#gm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#gm-canvas:active { cursor: grabbing; }
+.gm-corner { position: absolute; width: 18px; height: 18px; z-index: 3; border: 0 solid var(--gm-cy); filter: drop-shadow(0 0 5px var(--gm-cy)); pointer-events: none; }
+.gm-corner.tl { left: 8px; top: 8px; border-left-width: 2px; border-top-width: 2px; }
+.gm-corner.tr { right: 8px; top: 8px; border-right-width: 2px; border-top-width: 2px; }
+.gm-corner.bl { left: 8px; bottom: 8px; border-left-width: 2px; border-bottom-width: 2px; }
+.gm-corner.br { right: 8px; bottom: 8px; border-right-width: 2px; border-bottom-width: 2px; }
+
+.gm-card, .gm-wing { position: absolute; z-index: 4; font: 400 9.5px/1.5 var(--font-mono); color: var(--gm-dim); background: var(--gm-panel); border: 1px solid rgba(0, 240, 255, .38); border-radius: 4px; padding: 9px 12px; box-shadow: 0 0 14px rgba(0, 240, 255, .16); pointer-events: none; }
+.gm-card-a { left: 14px; top: 14px; border-color: rgba(255, 209, 102, .5); }
+.gm-card-b { right: 14px; top: 14px; min-width: 220px; border-color: rgba(255, 209, 102, .65); box-shadow: 0 0 18px rgba(255, 209, 102, .25); }
+.gm-card-b.flash { animation: gm-flash 1.4s ease-out; }
+@keyframes gm-flash { 0% { box-shadow: 0 0 60px rgba(255, 209, 102, .95); transform: scale(1.06); } 100% { box-shadow: 0 0 18px rgba(255, 209, 102, .25); transform: none; } }
+.gm-card-h { display: flex; align-items: center; gap: 8px; color: var(--gm-go); letter-spacing: .08em; }
+.gm-card-h.gold { justify-content: space-between; font-size: 9px; }
+.gm-card-h em { font-style: normal; color: var(--gm-gr); }
+.gm-ach { font: 500 13px/1.4 var(--font-ui); color: #fff; margin-top: 3px; }
+
+.gm-wing { width: 140px; transform: perspective(500px) rotateY(var(--ry, 12deg)); transform-origin: var(--origin, left center); background: linear-gradient(90deg, rgba(7, 11, 19, .92), rgba(13, 25, 43, .68)); }
+.gm-wing i { display: block; font-style: normal; letter-spacing: .1em; font-size: 8.5px; }
+.gm-wing b { display: block; font: 500 20px/1.2 var(--font-mono); text-shadow: 1px 1px 0 #072636, 2px 2px 0 #072636, 0 0 12px currentColor; margin: 3px 0; }
+.gm-wing span { font-size: 9px; }
+.gm-wing.l1, .gm-wing.l2 { left: 14px; } .gm-wing.l1 { top: 17%; } .gm-wing.l2 { top: 36%; } .gm-wing.l3 { left: 14px; top: 55%; }
+.gm-wing.r1, .gm-wing.r2 { right: 14px; --ry: -12deg; --origin: right center; text-align: right; } .gm-wing.r1 { top: 17%; } .gm-wing.r2 { top: 36%; } .gm-wing.r3 { right: 14px; top: 55%; --ry: -12deg; --origin: right center; text-align: right; }
+@media (max-width: 1280px) { .gm-wing { display: none; } }
+@media (max-height: 760px) { .gm-wing.l3, .gm-wing.r3 { display: none; } }
+.gm-hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; font: 400 9px/1 var(--font-mono); letter-spacing: .12em; color: rgba(143, 155, 196, .6); white-space: nowrap; pointer-events: none; }
+
+/* ---- dock: chips, waveform, tweak, cam --------------------------------- */
+.gm-dock { flex: 0 0 auto; display: grid; grid-template-columns: 200px 1fr; grid-template-rows: auto auto 1fr; gap: 8px 12px; padding: 10px 14px 12px; border-top: 1px solid rgba(0, 240, 255, .3); background: rgba(4, 6, 10, .94); height: 296px; }
+.gm-chips { grid-column: 2; display: flex; gap: 8px; justify-content: center; }
+.gm-chips span { font: 400 10px/1 var(--font-mono); letter-spacing: .1em; padding: 6px 12px; border-radius: 4px; background: #0b0f17; border: 1px solid rgba(143, 155, 196, .4); color: var(--gm-dim); }
+.gm-chips span[data-s="thinking"] { color: var(--gm-cy); border-color: rgba(0, 240, 255, .4); }
+.gm-chips span[data-s="speaking"] { color: var(--gm-go); border-color: rgba(255, 209, 102, .45); }
+.gm-chips span[data-s="error"] { color: var(--gm-rd); border-color: rgba(255, 51, 102, .45); }
+.gm-chips span.on { color: #fff; font-weight: 500; background: #1d1608; border-width: 1.5px; box-shadow: 0 0 4px #fff, 0 0 14px currentColor, 0 0 28px currentColor; }
+.gm-chips span[data-s="thinking"].on { background: #07202a; box-shadow: 0 0 4px #fff, 0 0 14px var(--gm-cy), 0 0 28px var(--gm-cy); }
+.gm-chips span[data-s="speaking"].on { box-shadow: 0 0 4px #fff, 0 0 14px var(--gm-go), 0 0 28px var(--gm-go); }
+.gm-chips span[data-s="error"].on { background: #2a0a14; box-shadow: 0 0 4px #fff, 0 0 14px var(--gm-rd), 0 0 28px var(--gm-rd); }
+.gm-chips span[data-s="idle"].on { box-shadow: 0 0 4px #fff, 0 0 14px var(--gm-dim); }
+
+.gm-wave { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 5px; height: 36px; }
+.gm-wave i { width: 4px; height: 36px; border-radius: 2px; background: var(--gm-cy); transform-origin: center; transform: scaleY(.15); min-height: 4px; box-shadow: 0 0 8px var(--gm-cy); }
+.gm-wave i:nth-child(3n+2) { background: var(--gm-dim); box-shadow: 0 0 6px var(--gm-dim); }
+.gm-wave i:nth-child(3n) { background: var(--gm-pu); box-shadow: 0 0 8px var(--gm-pu); }
+body[data-gm-state="speaking"] .gm-wave i { background: #fff; box-shadow: 0 0 10px var(--gm-cy), 0 0 20px var(--gm-cy); }
+
+.gm-cam { grid-column: 1; grid-row: 1 / 4; border: 1px solid rgba(0, 240, 255, .4); border-radius: 4px; padding: 8px; background: rgba(7, 11, 18, .92); box-shadow: 0 0 14px rgba(0, 240, 255, .15); display: flex; flex-direction: column; }
+.gm-cam-h { display: flex; justify-content: space-between; font: 500 9px/1 var(--font-mono); letter-spacing: .08em; color: var(--gm-cy); margin-bottom: 6px; }
+.gm-cam-h em { font-style: normal; color: var(--gm-dim); }
+.gm-cam-h em.live { color: var(--gm-rd); text-shadow: 0 0 8px var(--gm-rd); }
+.gm-cam-view { position: relative; flex: 1 1 auto; min-height: 80px; background: #04070d; border: 1px solid rgba(75, 87, 130, .5); border-radius: 3px; overflow: hidden; }
+.gm-cam-view video, .gm-cam-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.gm-cam-view video { opacity: .55; filter: hue-rotate(150deg) saturate(1.6); }
+.gm-cam-off { position: absolute; inset: 0; display: grid; place-items: center; font: 400 9px/1 var(--font-mono); letter-spacing: .15em; color: var(--gm-dim); }
+.gm-cam-off.hidden { display: none; }
+.gm-gesture { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; font: 400 8.5px/1 var(--font-mono); color: var(--gm-dim); }
+.gm-gesture b { font-size: 12px; color: var(--gm-go); text-shadow: 0 0 10px rgba(255, 209, 102, .6); }
+
+.gm-tweak { grid-column: 2; border: 1px solid rgba(0, 240, 255, .6); border-radius: 4px; background: rgba(7, 11, 19, .94); box-shadow: 0 0 8px rgba(0, 240, 255, .35), 0 0 22px rgba(0, 240, 255, .2); padding: 0 12px 8px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.gm-tweak-h { display: flex; align-items: center; gap: 9px; margin: 0 -12px 6px; padding: 7px 12px; background: #0d1524; border-bottom: 1px solid rgba(0, 240, 255, .3); font: 500 10px/1 var(--font-mono); letter-spacing: .1em; color: #fff; }
+.gm-tweak-h em { margin-left: auto; font-style: normal; color: var(--gm-gr); }
+.gm-mini { font: 500 9px/1 var(--font-mono); color: #cbc9cc; background: #111622; border: 1px solid rgba(143, 155, 196, .5); border-radius: 3px; padding: 4px 8px; cursor: pointer; }
+.gm-tweak-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; flex: 1 1 auto; align-content: start; overflow: auto; }
+.gm-slider { display: block; font: 400 8.5px/1 var(--font-mono); color: #cbc9cc; }
+.gm-slider-head { display: flex; justify-content: space-between; margin-bottom: 3px; }
+.gm-slider-val { color: var(--gm-cy); font-weight: 500; text-shadow: 0 0 8px currentColor; }
+.gm-slider input { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; margin: 4px 0 2px; outline: none; cursor: pointer;
+  background: linear-gradient(90deg, var(--gm-cy) var(--p, 50%), #111827 var(--p, 50%)); box-shadow: 0 0 8px rgba(0, 240, 255, .5); }
+.gm-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2px solid var(--gm-cy); box-shadow: 0 0 4px #fff, 0 0 12px var(--gm-cy); }
+.gm-slider input::-moz-range-thumb { width: 9px; height: 9px; border-radius: 50%; background: #fff; border: 2px solid var(--gm-cy); box-shadow: 0 0 4px #fff, 0 0 12px var(--gm-cy); }
+.gm-toggles { display: flex; gap: 10px; margin-top: 7px; }
+.gm-toggle { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; font: 400 8.5px/1 var(--font-mono); color: #cbc9cc; background: #0c121e; border: 1px solid rgba(143, 155, 196, .35); border-radius: 4px; cursor: pointer; }
+.gm-toggle i { width: 26px; height: 14px; border-radius: 8px; background: rgba(143, 155, 196, .2); border: 1px solid rgba(143, 155, 196, .6); position: relative; }
+.gm-toggle i::after { content: ""; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.gm-toggle.on { border-color: rgba(0, 240, 255, .6); }
+.gm-toggle.on i { background: rgba(0, 240, 255, .35); border-color: var(--gm-cy); box-shadow: 0 0 10px rgba(0, 240, 255, .6); }
+.gm-toggle.on i::after { transform: translateX(12px); box-shadow: 0 0 8px var(--gm-cy); }
+
+/* ---- the chat column wears the HUD too ---------------------------------- */
+body.garmin .composer { border-color: rgba(0, 240, 255, .55); box-shadow: 0 0 12px rgba(0, 240, 255, .25); }
+body.garmin #send-btn { box-shadow: 0 0 4px #fff, 0 0 14px var(--gm-go), 0 0 28px rgba(255, 209, 102, .5); }
+body.garmin .msg-row.streaming { filter: drop-shadow(0 0 6px rgba(0, 240, 255, .35)); }
+
+/* ---- TURBO HYPE: because why not --------------------------------------- */
+body.gm-turbo .gm-window { animation: gm-shake .22s infinite; }
+body.gm-turbo .gm-hud, body.gm-turbo .gm-ticker { animation: gm-hue 2s linear infinite; }
+body.gm-turbo .gm-corner { animation: gm-blink .5s infinite; }
+@keyframes gm-hue { to { filter: hue-rotate(360deg); } }
+@keyframes gm-shake { 0% { transform: translate(0, 0); } 25% { transform: translate(1px, -1px); } 50% { transform: translate(-1px, 1px); } 75% { transform: translate(1px, 1px); } }
+@media (prefers-reduced-motion: reduce) { .gm-ticker-track, body.gm-turbo * { animation: none !important; } }
+
+/* ---- HUD extras ------------------------------------------------------- */
+.gm-bar { display: inline-block; width: 76px; height: 7px; margin-right: 8px; vertical-align: middle; border-radius: 3px; background: #111827; border: 1px solid rgba(75, 87, 130, .6); overflow: hidden; }
+.gm-bar u { display: block; height: 100%; width: 74%; border-radius: 2px; background: linear-gradient(90deg, var(--gm-cy), #a855f7); box-shadow: 0 0 10px var(--gm-cy); transition: width .6s; }
+
+/* ---- sidebar becomes the Garmin dashboard -------------------------------- */
+body.garmin .sidebar { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+body.garmin .sidebar-search { padding: 0 12px; margin: 0 0 6px; }
+body.garmin .sidebar-search input { height: 30px; font: 400 11px var(--font-mono); }
+body.garmin .sidebar-search .search-icon { width: 14px; height: 14px; }
+body.garmin .gm-side { display: block; padding: 0 12px 16px; }
+.gm-side { display: none; font: 400 10px/1.3 var(--font-mono); color: var(--gm-dim); }
+.gm-sec { padding: 8px 0 9px; border-top: 1px solid rgba(75, 87, 130, .4); }
+.gm-sec:first-child { border-top: 0; }
+.gm-sec h4 { margin: 0 0 7px; display: flex; justify-content: space-between; font: 500 10px/1 var(--font-mono); letter-spacing: .14em; color: var(--gm-dim); }
+.gm-sec h4.cy { color: var(--gm-cy); text-shadow: 0 0 10px rgba(0, 240, 255, .5); } .gm-sec h4.pu { color: var(--gm-pu); text-shadow: 0 0 10px rgba(192, 132, 252, .5); }
+.gm-sec h4 em { font-style: normal; font-weight: 400; letter-spacing: 0; font-size: 9px; color: var(--gm-cy); }
+.gm-sec .agent-list { padding: 0; overflow: visible; flex: none; gap: 4px; }
+body.garmin .agent-item { padding: 6px 8px; border-radius: 4px; background: rgba(11, 15, 25, .7); border: 1px solid rgba(75, 87, 130, .3); }
+body.garmin .agent-item .icon-box { width: 24px; height: 24px; flex: none; }
+body.garmin .agent-item .icon-box svg { width: 14px; height: 14px; }
+body.garmin .agent-item .agent-name { font: 500 11.5px var(--font-mono); }
+body.garmin .agent-item .agent-desc { display: none; }
+body.garmin .agent-item .agent-status { top: 5px; right: 8px; transform: scale(.7); transform-origin: right top; }
+body.garmin .agent-item.active { background: #121a2d; border-color: rgba(0, 240, 255, .75); box-shadow: 0 0 5px rgba(0, 240, 255, .45), 0 0 14px rgba(0, 240, 255, .25); }
+.gm-rings { display: flex; gap: 8px; align-items: center; }
+.gm-rings svg { flex: none; filter: drop-shadow(0 0 5px rgba(0, 240, 255, .65)) drop-shadow(0 0 14px rgba(0, 240, 255, .35)); }
+.gm-ringstats { flex: 1; display: grid; gap: 5px; }
+.gm-ringstats div { display: flex; justify-content: space-between; padding: 4px 6px; background: #0c111c; border-left: 3px solid var(--c); border-radius: 3px; box-shadow: -3px 0 8px -2px var(--c); }
+.gm-ringstats b { color: var(--c); font-weight: 500; }
+.gm-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.gm-tiles div { padding: 4px 6px; background: #0b101a; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); border-radius: 3px; }
+.gm-tiles i { display: block; font-style: normal; font-size: 8px; } .gm-tiles b { color: var(--c); font-weight: 500; font-size: 10px; }
+.gm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 10px; }
+.gm-prog { height: 4px; margin-top: 8px; border-radius: 2px; background: #111827; } .gm-prog u { display: block; width: 72%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--gm-go), var(--gm-cy)); box-shadow: 0 0 10px var(--gm-go); }
+.gm-gest { display: grid; grid-template-columns: 58px 1fr; gap: 5px 8px; align-items: center; color: #cbc9cc; }
+.gm-gest span { text-align: center; padding: 2px 0; font-weight: 500; font-size: 9px; color: var(--gm-go); background: #141926; border: 1px solid rgba(255, 209, 102, .4); border-radius: 3px; }
+.gm-spark { position: relative; padding: 6px 8px; background: #0a0f1a; border: 1px solid rgba(0, 240, 255, .3); border-radius: 4px; }
+.gm-spark i { font-style: normal; font-size: 9px; } .gm-spark b { position: absolute; right: 8px; top: 6px; font-weight: 500; }
+.gm-spark svg { width: 100%; height: 26px; margin-top: 4px; filter: drop-shadow(0 0 5px var(--gm-cy)); }
+.gm-meters { margin-top: 8px; display: grid; gap: 7px; }
+.gm-meters div { position: relative; display: flex; justify-content: space-between; font-size: 9px; }
+.gm-meters b { color: var(--c); font-weight: 500; }
+.gm-meters u { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p), #121826 var(--p)); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 70%, transparent); }
+.gm-meters div { padding-bottom: 9px; }
+.gm-uptime { display: flex; justify-content: space-between; margin-top: 10px; font-size: 8.5px; }
+
+/* ---- chat column in HUD dress ------------------------------------------- */
+body.garmin { --font-prose: var(--font-ui); --fs-prose: 14px; }
+body.garmin .chat-head { display: none; }
+.gm-chathead { display: none; }
+body.garmin .gm-chathead { display: flex; justify-content: space-between; align-items: center; flex: none; padding: 10px 20px 10px; border-bottom: 1px solid rgba(75, 87, 130, .35); font: 400 9px/1.6 var(--font-mono); color: var(--gm-dim); padding-right: 120px; position: relative; z-index: 16; background: #07090f; }
+.gm-chathead b { display: block; color: #fff; font-weight: 500; font-size: 11px; letter-spacing: .1em; }
+.gm-chathead em { font-style: normal; }
+.gm-enc { position: absolute; right: 16px; top: 74px; font: 500 9px/1 var(--font-mono); font-style: normal; color: var(--gm-gr); padding: 5px 9px; border: 1px solid rgba(0, 255, 157, .6); border-radius: 4px; background: #0b1d1b; box-shadow: 0 0 10px rgba(0, 255, 157, .3); display: none; }
+body.garmin .chat-actions { top: 8px; right: 14px; transform: scale(.82); transform-origin: right top; }
+body.garmin .msg-bubble { font-family: var(--font-ui); font-size: 14px; line-height: 1.6; color: #e8eaf0; }
+body.garmin .msg-row.agent .msg-bubble { font-family: var(--font-ui); font-size: 14px; line-height: 1.6; }
+body.garmin .user-bubble { background: #121a2e; border: 1px solid rgba(143, 155, 196, .45); border-radius: 6px; box-shadow: 0 0 14px rgba(75, 87, 130, .3); color: #f3f4f6; }
+body.garmin .msg-meta .msg-author { color: #fff; letter-spacing: .12em; }
+body.garmin .msg-row.agent .msg-author::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--gm-go); box-shadow: 0 0 4px #fff, 0 0 10px var(--gm-go), 0 0 18px var(--gm-go); }
+body.garmin .tool-details { background: #0a0f18; border: 1px solid rgba(0, 240, 255, .5); border-left: 3px solid var(--gm-cy); box-shadow: 0 0 14px rgba(0, 240, 255, .14), -3px 0 10px -2px var(--gm-cy); }
+body.garmin .tool-name { color: var(--gm-cy); text-shadow: 0 0 8px rgba(0, 240, 255, .5); }
+body.garmin .tool-status.done { color: var(--gm-gr); }
+body.garmin .composer { background: #0c111c; border-radius: 8px; }
+.gm-voicestrip { display: none; }
+body.garmin .gm-voicestrip { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 7px 10px; font: 400 9px/1 var(--font-mono); color: #cbc9cc; background: #090d16; border: 1px solid rgba(0, 240, 255, .3); border-radius: 4px; }
+.gm-voicestrip b { font-weight: 500; }
+body.garmin .empty-state { min-height: 44vh; }
+body.garmin .empty-greeting { font-family: var(--font-ui); font-size: 26px; text-shadow: 0 0 18px rgba(0, 240, 255, .35); }
+body.garmin .empty-quip { font-family: var(--font-ui); font-size: 14px; }
+
+body.garmin .agent-item { min-height: 0; height: auto; gap: 8px; }
+body.garmin .agent-item .agent-text { padding-right: 20px; }
+body.garmin .gm-voicestrip { white-space: nowrap; gap: 6px; font-size: 8px; padding: 6px 8px; }
+body.garmin .gm-voicestrip span { white-space: nowrap; }
+
+/* Sending is gesture-only in Garmin mode: no send button (Esc still stops the agent). */
+body.garmin #send-btn { display: none; }
+
+/* =====================================================================
+   Cinematic animations (garmin-fx.js)
+   ===================================================================== */
+#gm-fxcanvas { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
+#gm-fxedge { position: fixed; inset: 0; z-index: 79; pointer-events: none; opacity: 0; transition: opacity .5s ease; --c: 190, 110, 255; box-shadow: inset 0 0 120px 10px rgba(var(--c), .55), inset 0 0 28px 2px rgba(var(--c), .8); }
+#gm-banner { position: fixed; z-index: 90; left: 50%; top: 17%; transform: translate(-50%, -10px) scale(.96); pointer-events: none; text-align: center; opacity: 0; transition: opacity .35s ease, transform .5s cubic-bezier(.2,.8,.2,1); color: #00f0ff; text-shadow: 0 0 12px currentColor, 0 0 34px currentColor; font-family: "Orbitron", "Rajdhani", ui-monospace, monospace; white-space: nowrap; }
+#gm-banner .gm-bn-t { font-size: clamp(20px, 3.2vw, 44px); font-weight: 800; letter-spacing: .38em; padding-left: .38em; }
+#gm-banner .gm-bn-s { margin-top: 10px; font-size: clamp(10px, 1vw, 14px); letter-spacing: .3em; opacity: .85; }
+#gm-banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#gm-banner.show .gm-bn-t { animation: gmBnIn .7s cubic-bezier(.2,.8,.2,1); }
+#gm-banner.gold { color: #ffd166; }
+#gm-banner.green { color: #00ff9d; }
+#gm-banner.violet { color: #c58bff; }
+#gm-banner.red { color: #ff3366; }
+#gm-banner.shake.show .gm-bn-t { animation: gmBnIn .5s ease-out, gmShake .18s steps(2) 6; }
+@keyframes gmBnIn { from { letter-spacing: .9em; opacity: 0; filter: blur(6px); } to { letter-spacing: .38em; opacity: 1; filter: blur(0); } }
+@keyframes gmShake { 0% { transform: translate(-4px, 2px); } 50% { transform: translate(5px, -3px); } 100% { transform: translate(0, 0); } }
+@keyframes gmGlitch { 0% { transform: translate(0, 0); filter: hue-rotate(0); } 25% { transform: translate(-4px, 1px); filter: hue-rotate(40deg); } 50% { transform: translate(5px, -2px); } 75% { transform: translate(-2px, 2px); filter: hue-rotate(-40deg); } 100% { transform: translate(0, 0); } }
+body.gm-fx-chroma #garmin-stage, body.gm-fx-chroma .main { filter: drop-shadow(3px 0 0 rgba(255,0,60,.55)) drop-shadow(-3px 0 0 rgba(0,240,255,.55)); }
+body.gm-fx-glitch #garmin-stage, body.gm-fx-glitch .gm-hud { animation: gmGlitch .14s steps(2) infinite; }
+body.gm-fx-violet #gm-fxedge { opacity: .75; --c: 190, 110, 255; }
+body.gm-fx-red #gm-fxedge { opacity: .8; --c: 255, 51, 102; }
+body.gm-fx-green #gm-fxedge { opacity: .45; --c: 0, 255, 157; }
+body.gm-fx-green .main { box-shadow: inset 0 0 90px rgba(0,255,157,.22); transition: box-shadow .6s ease; }
+body.gm-fx-comp #composer { box-shadow: 0 0 0 2px rgba(0,240,255,.9), 0 0 40px 8px rgba(0,240,255,.7); transition: box-shadow .1s; }
+@media (prefers-reduced-motion: reduce) { body.gm-fx-glitch #garmin-stage, body.gm-fx-glitch .gm-hud { animation: none; } }
